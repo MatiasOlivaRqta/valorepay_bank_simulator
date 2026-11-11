@@ -4,6 +4,12 @@ import { logger } from '../config/logger.js';
 import { ErrorCode } from '../constants/errorCode.js';
 import { HttpError } from './httpError.js';
 
+const httpErrors: Partial<Record<ErrorCode, { status: number; message: string }>> = {
+  [ErrorCode.Unauthenticated]: { status: 401, message: 'Unauthenticated' },
+  [ErrorCode.NotFound]: { status: 404, message: 'Not found' },
+  [ErrorCode.AliasAlreadyTaken]: { status: 409, message: 'Alias already taken' },
+};
+
 export const errorHandler: ErrorRequestHandler = (error: unknown, _request, response, _next) => {
   if (error instanceof ZodError) {
     const errors: Record<string, string[]> = {};
@@ -17,14 +23,12 @@ export const errorHandler: ErrorRequestHandler = (error: unknown, _request, resp
     return;
   }
 
-  if (error instanceof HttpError && error.code === ErrorCode.Unauthenticated) {
-    response.status(401).json({ message: 'Unauthenticated', data: null, code: error.code });
-    return;
-  }
-
-  if (error instanceof HttpError && error.code === ErrorCode.NotFound) {
-    response.status(404).json({ message: 'Not found', data: null, code: error.code });
-    return;
+  if (error instanceof HttpError) {
+    const definition = httpErrors[error.code];
+    if (definition) {
+      response.status(definition.status).json({ message: definition.message, data: null, code: error.code });
+      return;
+    }
   }
 
   logger.error({ err: error, code: ErrorCode.InternalError }, 'Request failed');
