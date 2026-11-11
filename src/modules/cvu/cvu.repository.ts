@@ -12,23 +12,23 @@ const accountOwnerSelect = {
   bank: true,
 } satisfies Prisma.CvuSelect;
 
+function toAccountOwner(record: Prisma.CvuGetPayload<{ select: typeof accountOwnerSelect }> | null): AccountOwner | null {
+  return record === null ? null : {
+    ...record,
+    bank: Bank[record.bank],
+    personType: PersonType[record.personType],
+  };
+}
+
 export class CvuRepository implements CvuRepositoryInterface {
   async findByCvu(cvu: string): Promise<AccountOwner | null> {
     const record = await prisma.cvu.findUnique({ where: { cvu }, select: accountOwnerSelect });
-    return record === null ? null : {
-      ...record,
-      bank: Bank[record.bank],
-      personType: PersonType[record.personType],
-    };
+    return toAccountOwner(record);
   }
 
   async findByAlias(alias: string): Promise<AccountOwner | null> {
     const record = await prisma.cvu.findUnique({ where: { alias }, select: accountOwnerSelect });
-    return record === null ? null : {
-      ...record,
-      bank: Bank[record.bank],
-      personType: PersonType[record.personType],
-    };
+    return toAccountOwner(record);
   }
 
   async assignAlias(bank: Bank, cvu: string, alias: string): Promise<{ cvu: string; alias: string } | null> {
