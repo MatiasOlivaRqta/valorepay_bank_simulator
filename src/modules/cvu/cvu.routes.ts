@@ -1,6 +1,13 @@
 import { Router } from 'express';
 import type { CvuController } from './cvu.controller.js';
 
+export function createAccountRouter(controller: CvuController): Router {
+  const router = Router({ mergeParams: true });
+  router.get('/cvu/:cvu', (request, response) => controller.lookupByCvu(request, response));
+  router.get('/alias/:alias', (request, response) => controller.lookupByAlias(request, response));
+  return router;
+}
+
 export function createCvuRouter(controller: CvuController): Router {
   const router = Router({ mergeParams: true });
   router.post('/', (request, response) => controller.create(request, response));
