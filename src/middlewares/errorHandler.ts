@@ -8,6 +8,8 @@ const httpErrors: Partial<Record<ErrorCode, { status: number; message: string }>
   [ErrorCode.Unauthenticated]: { status: 401, message: 'Unauthenticated' },
   [ErrorCode.NotFound]: { status: 404, message: 'Not found' },
   [ErrorCode.AliasAlreadyTaken]: { status: 409, message: 'Alias already taken' },
+  [ErrorCode.IdempotencyKeyReused]: { status: 409, message: 'Idempotency key reused' },
+  [ErrorCode.InsufficientFunds]: { status: 422, message: 'Insufficient funds' },
 };
 
 export const errorHandler: ErrorRequestHandler = (error: unknown, _request, response, _next) => {

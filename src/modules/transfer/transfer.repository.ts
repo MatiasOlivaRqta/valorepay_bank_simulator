@@ -1,0 +1,93 @@
+import type { Prisma } from '@prisma/client';
+import { prisma } from '../../config/database.js';
+import { IdempotencyKeyReusedError, InsufficientFundsError, TransferNotFoundError } from './transfer.types.js';
+import type {
+  Bank, StoredTransferInput, TransferData, TransferRepositoryInterface,
+} from './transfer.types.js';
+
+export class TransferRepository implements TransferRepositoryInterface {
+  async send(input: StoredTransferInput): Promise<{ status: number; data: TransferData }> {
+    return prisma.$transaction(async (transaction) => {
+      const stored = await this.findStored(transaction, input);
+      if (stored) return stored;
+
+      const origin = await transaction.cvu.findFirst({
+        where: { bank: input.bank, cvu: input.body.originCvu }, select: { bank: true },
+      });
+      if (!origin) throw new TransferNotFoundError();
+
+      const destination = await transaction.cvu.findUnique({
+        where: { cvu: input.body.destinationCvu }, select: { bank: true },
+      });
+      if (!destination) throw new TransferNotFoundError();
+
+      const accounts = await this.lockAccounts(transaction, input.bank, destination.bank);
+      // A concurrent request may have stored this key while we waited for the account locks.
+      const replay = await this.findStored(transaction, input);
+      if (replay) return replay;
+
+      const originAccount = accounts.find((account) => account.bank === input.bank);
+      const destinationAccount = accounts.find((account) => account.bank === destination.bank);
+      if (!originAccount || !destinationAccount) throw new TransferNotFoundError();
+
+      const amount = BigInt(input.body.amount);
+      if (originAccount.balance < amount) throw new InsufficientFundsError();
+
+      await transaction.collectionAccount.update({
+        where: { bank: input.bank }, data: { balance: { decrement: amount } },
+      });
+      await transaction.collectionAccount.update({
+        where: { bank: destination.bank }, data: { balance: { increment: amount } },
+      });
+      return this.complete(transaction, input);
+    });
+  }
+
+  private async findStored(
+    transaction: Prisma.TransactionClient, input: StoredTransferInput,
+  ): Promise<{ status: number; data: TransferData } | null> {
+    const stored = await transaction.idempotencyKey.findUnique({
+      where: { bank_key: { bank: input.bank, key: input.key } },
+    });
+    if (!stored) return null;
+    if (stored.requestHash !== input.requestHash) throw new IdempotencyKeyReusedError();
+    return { status: stored.responseStatus, data: stored.responseBody as TransferData };
+  }
+
+  private async lockAccounts(
+    transaction: Prisma.TransactionClient, originBank: Bank, destinationBank: Bank,
+  ): Promise<{ bank: Bank; balance: bigint }[]> {
+    return transaction.$queryRaw<{ bank: Bank; balance: bigint }[]>`
+      SELECT bank, balance FROM collection_accounts
+      WHERE bank = ${originBank}::"Bank" OR bank = ${destinationBank}::"Bank"
+      ORDER BY bank FOR UPDATE
+    `;
+  }
+
+  private async complete(
+    transaction: Prisma.TransactionClient, input: StoredTransferInput,
+  ): Promise<{ status: number; data: TransferData }> {
+    const transfer = await transaction.transfer.create({
+      data: { ...input.body, bank: input.bank, amount: BigInt(input.body.amount), status: 'COMPLETED' },
+    });
+    const data: TransferData = {
+      id: transfer.id,
+      status: transfer.status,
+      originCvu: transfer.originCvu,
+      destinationCvu: transfer.destinationCvu,
+      destinationCuit: transfer.destinationCuit,
+      amount: Number(transfer.amount),
+      concept: transfer.concept,
+      description: transfer.description,
+      createdAt: transfer.createdAt.toISOString(),
+    };
+    const status = 201;
+    await transaction.idempotencyKey.create({
+      data: {
+        bank: input.bank, key: input.key, requestHash: input.requestHash,
+        responseStatus: status, responseBody: data,
+      },
+    });
+    return { status, data };
+  }
+}
