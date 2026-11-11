@@ -59,3 +59,7 @@ export class IdempotencyKeyReusedError extends Error {}
 export class InsufficientFundsError extends Error {}
 
 export class TransferNotFoundError extends Error {}
+
+export class DestinationNotFoundError extends Error {}
+
+export class DestinationCuitMismatchError extends Error {}

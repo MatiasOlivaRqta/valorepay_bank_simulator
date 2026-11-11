@@ -10,6 +10,8 @@ const httpErrors: Partial<Record<ErrorCode, { status: number; message: string }>
   [ErrorCode.AliasAlreadyTaken]: { status: 409, message: 'Alias already taken' },
   [ErrorCode.IdempotencyKeyReused]: { status: 409, message: 'Idempotency key reused' },
   [ErrorCode.InsufficientFunds]: { status: 422, message: 'Insufficient funds' },
+  [ErrorCode.DestinationNotFound]: { status: 422, message: 'Destination account not found' },
+  [ErrorCode.DestinationCuitMismatch]: { status: 422, message: 'Destination CUIT does not match the account owner' },
 };
 
 export const errorHandler: ErrorRequestHandler = (error: unknown, _request, response, _next) => {
