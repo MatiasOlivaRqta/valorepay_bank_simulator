@@ -1,10 +1,22 @@
 import type { Request, Response } from 'express';
 import { successResponse } from '../../http/successResponse.js';
-import { assignAliasSchema, createCvuSchema } from './cvu.schema.js';
+import { aliasParamSchema, assignAliasSchema, createCvuSchema, cvuParamSchema } from './cvu.schema.js';
 import type { CvuService } from './cvu.service.js';
 
 export class CvuController {
   constructor(private readonly service: CvuService) {}
+
+  async lookupByCvu(request: Request<{ cvu: string }>, response: Response): Promise<void> {
+    const { cvu } = cvuParamSchema.parse(request.params);
+    const data = await this.service.lookupByCvu(cvu);
+    response.status(200).json(successResponse('Account found', data));
+  }
+
+  async lookupByAlias(request: Request<{ alias: string }>, response: Response): Promise<void> {
+    const { alias } = aliasParamSchema.parse(request.params);
+    const data = await this.service.lookupByAlias(alias);
+    response.status(200).json(successResponse('Account found', data));
+  }
 
   async assignAlias(request: Request<{ cvu: string }>, response: Response): Promise<void> {
     const { alias } = assignAliasSchema.parse(request.body);

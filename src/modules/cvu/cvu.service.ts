@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto';
 import { ErrorCode } from '../../constants/errorCode.js';
 import { HttpError } from '../../middlewares/httpError.js';
 import { AliasAlreadyTakenError, CvuCollisionError } from './cvu.types.js';
-import type { Bank, CreateCvuInput, Cvu, CvuRepositoryInterface } from './cvu.types.js';
+import type { AccountOwner, Bank, CreateCvuInput, Cvu, CvuRepositoryInterface } from './cvu.types.js';
 
 const CHECK_DIGIT_WEIGHTS = [3, 9, 7, 1, 3, 9, 7, 1, 3, 9, 7, 1, 3];
 const MAX_CREATION_ATTEMPTS = 5;
@@ -24,6 +24,18 @@ export function generateCvu(pspCode: string): string {
 
 export class CvuService {
   constructor(private readonly repository: CvuRepositoryInterface) {}
+
+  async lookupByCvu(cvu: string): Promise<AccountOwner> {
+    const account = await this.repository.findByCvu(cvu);
+    if (account === null) throw new HttpError(ErrorCode.NotFound);
+    return account;
+  }
+
+  async lookupByAlias(alias: string): Promise<AccountOwner> {
+    const account = await this.repository.findByAlias(alias);
+    if (account === null) throw new HttpError(ErrorCode.NotFound);
+    return account;
+  }
 
   async assignAlias(bank: Bank, cvu: string, alias: string): Promise<{ cvu: string; alias: string }> {
     try {
