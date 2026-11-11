@@ -6,10 +6,24 @@ import {
   DestinationCuitMismatchError, DestinationNotFoundError,
   IdempotencyKeyReusedError, InsufficientFundsError, TransferNotFoundError,
 } from './transfer.types.js';
-import type { Bank, SendTransferInput, TransferRepositoryInterface, TransferResponse } from './transfer.types.js';
+import type {
+  Bank, SendTransferInput, TransferRepositoryInterface, TransferResponse, TransferResponseBody,
+} from './transfer.types.js';
 
 export class TransferService {
   constructor(private readonly repository: TransferRepositoryInterface) {}
+
+  async findById(bank: Bank, id: string): Promise<TransferResponseBody> {
+    const data = await this.repository.findById(bank, id);
+    if (!data) throw new HttpError(ErrorCode.NotFound);
+    return successResponse('Transfer found', data);
+  }
+
+  async findByIdempotencyKey(bank: Bank, key: string): Promise<TransferResponseBody> {
+    const data = await this.repository.findByIdempotencyKey(bank, key);
+    if (!data) throw new HttpError(ErrorCode.NotFound);
+    return successResponse('Transfer found', data);
+  }
 
   async send(bank: Bank, key: string, body: SendTransferInput): Promise<TransferResponse> {
     const requestHash = createHash('sha256').update(JSON.stringify(body)).digest('hex');

@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client';
+import type { Prisma, Transfer } from '@prisma/client';
 import { prisma } from '../../config/database.js';
 import {
   DestinationCuitMismatchError, DestinationNotFoundError,
@@ -9,6 +9,18 @@ import type {
 } from './transfer.types.js';
 
 export class TransferRepository implements TransferRepositoryInterface {
+  async findById(bank: Bank, id: string): Promise<TransferData | null> {
+    const transfer = await prisma.transfer.findFirst({ where: { id, bank } });
+    return transfer ? this.toTransferData(transfer) : null;
+  }
+
+  async findByIdempotencyKey(bank: Bank, key: string): Promise<TransferData | null> {
+    const stored = await prisma.idempotencyKey.findUnique({
+      where: { bank_key: { bank, key } },
+    });
+    return stored ? stored.responseBody as TransferData : null;
+  }
+
   async send(input: StoredTransferInput): Promise<{ status: number; data: TransferData }> {
     return prisma.$transaction(async (transaction) => {
       const stored = await this.findStored(transaction, input);
@@ -74,7 +86,19 @@ export class TransferRepository implements TransferRepositoryInterface {
     const transfer = await transaction.transfer.create({
       data: { ...input.body, bank: input.bank, amount: BigInt(input.body.amount), status: 'COMPLETED' },
     });
-    const data: TransferData = {
+    const data = this.toTransferData(transfer);
+    const status = 201;
+    await transaction.idempotencyKey.create({
+      data: {
+        bank: input.bank, key: input.key, requestHash: input.requestHash,
+        responseStatus: status, responseBody: data,
+      },
+    });
+    return { status, data };
+  }
+
+  private toTransferData(transfer: Transfer): TransferData {
+    return {
       id: transfer.id,
       status: transfer.status,
       originCvu: transfer.originCvu,
@@ -85,13 +109,5 @@ export class TransferRepository implements TransferRepositoryInterface {
       description: transfer.description,
       createdAt: transfer.createdAt.toISOString(),
     };
-    const status = 201;
-    await transaction.idempotencyKey.create({
-      data: {
-        bank: input.bank, key: input.key, requestHash: input.requestHash,
-        responseStatus: status, responseBody: data,
-      },
-    });
-    return { status, data };
   }
 }
