@@ -5,5 +5,7 @@ export enum ErrorCode {
   AliasAlreadyTaken = 'ALIAS_ALREADY_TAKEN',
   IdempotencyKeyReused = 'IDEMPOTENCY_KEY_REUSED',
   InsufficientFunds = 'INSUFFICIENT_FUNDS',
+  DestinationNotFound = 'DESTINATION_NOT_FOUND',
+  DestinationCuitMismatch = 'DESTINATION_CUIT_MISMATCH',
   InternalError = 'INTERNAL_ERROR',
 }

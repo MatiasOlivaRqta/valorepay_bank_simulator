@@ -2,7 +2,10 @@ import { createHash } from 'node:crypto';
 import { ErrorCode } from '../../constants/errorCode.js';
 import { successResponse } from '../../http/successResponse.js';
 import { HttpError } from '../../middlewares/httpError.js';
-import { IdempotencyKeyReusedError, InsufficientFundsError, TransferNotFoundError } from './transfer.types.js';
+import {
+  DestinationCuitMismatchError, DestinationNotFoundError,
+  IdempotencyKeyReusedError, InsufficientFundsError, TransferNotFoundError,
+} from './transfer.types.js';
 import type { Bank, SendTransferInput, TransferRepositoryInterface, TransferResponse } from './transfer.types.js';
 
 export class TransferService {
@@ -17,6 +20,8 @@ export class TransferService {
       if (error instanceof IdempotencyKeyReusedError) throw new HttpError(ErrorCode.IdempotencyKeyReused);
       if (error instanceof InsufficientFundsError) throw new HttpError(ErrorCode.InsufficientFunds);
       if (error instanceof TransferNotFoundError) throw new HttpError(ErrorCode.NotFound);
+      if (error instanceof DestinationNotFoundError) throw new HttpError(ErrorCode.DestinationNotFound);
+      if (error instanceof DestinationCuitMismatchError) throw new HttpError(ErrorCode.DestinationCuitMismatch);
       throw error;
     }
   }

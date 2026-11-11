@@ -1,6 +1,9 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../config/database.js';
-import { IdempotencyKeyReusedError, InsufficientFundsError, TransferNotFoundError } from './transfer.types.js';
+import {
+  DestinationCuitMismatchError, DestinationNotFoundError,
+  IdempotencyKeyReusedError, InsufficientFundsError, TransferNotFoundError,
+} from './transfer.types.js';
 import type {
   Bank, StoredTransferInput, TransferData, TransferRepositoryInterface,
 } from './transfer.types.js';
@@ -17,9 +20,10 @@ export class TransferRepository implements TransferRepositoryInterface {
       if (!origin) throw new TransferNotFoundError();
 
       const destination = await transaction.cvu.findUnique({
-        where: { cvu: input.body.destinationCvu }, select: { bank: true },
+        where: { cvu: input.body.destinationCvu }, select: { bank: true, cuit: true },
       });
-      if (!destination) throw new TransferNotFoundError();
+      if (!destination) throw new DestinationNotFoundError();
+      if (destination.cuit !== input.body.destinationCuit) throw new DestinationCuitMismatchError();
 
       const accounts = await this.lockAccounts(transaction, input.bank, destination.bank);
       // A concurrent request may have stored this key while we waited for the account locks.
