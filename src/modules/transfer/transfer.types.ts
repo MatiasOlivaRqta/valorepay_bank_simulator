@@ -28,19 +28,21 @@ export interface StoredTransferInput {
   body: SendTransferInput;
 }
 
+export type TransferData = {
+  id: string;
+  status: 'COMPLETED';
+  originCvu: string;
+  destinationCvu: string;
+  destinationCuit: string;
+  amount: number;
+  concept: string;
+  description: string | null;
+  createdAt: string;
+};
+
 export type TransferResponseBody = {
   message: string;
-  data: {
-    id: string;
-    status: 'COMPLETED';
-    originCvu: string;
-    destinationCvu: string;
-    destinationCuit: string;
-    amount: number;
-    concept: string;
-    description: string | null;
-    createdAt: string;
-  };
+  data: TransferData;
 };
 
 export interface TransferResponse {
@@ -49,7 +51,7 @@ export interface TransferResponse {
 }
 
 export interface TransferRepositoryInterface {
-  send(input: StoredTransferInput): Promise<TransferResponse>;
+  send(input: StoredTransferInput): Promise<{ status: number; data: TransferData }>;
 }
 
 export class IdempotencyKeyReusedError extends Error {}

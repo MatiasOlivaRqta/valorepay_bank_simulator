@@ -1,13 +1,12 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../config/database.js';
-import { successResponse } from '../../http/successResponse.js';
 import { IdempotencyKeyReusedError, InsufficientFundsError, TransferNotFoundError } from './transfer.types.js';
 import type {
-  Bank, StoredTransferInput, TransferRepositoryInterface, TransferResponse, TransferResponseBody,
+  Bank, StoredTransferInput, TransferData, TransferRepositoryInterface,
 } from './transfer.types.js';
 
 export class TransferRepository implements TransferRepositoryInterface {
-  async send(input: StoredTransferInput): Promise<TransferResponse> {
+  async send(input: StoredTransferInput): Promise<{ status: number; data: TransferData }> {
     return prisma.$transaction(async (transaction) => {
       const stored = await this.findStored(transaction, input);
       if (stored) return stored;
@@ -46,13 +45,13 @@ export class TransferRepository implements TransferRepositoryInterface {
 
   private async findStored(
     transaction: Prisma.TransactionClient, input: StoredTransferInput,
-  ): Promise<TransferResponse | null> {
+  ): Promise<{ status: number; data: TransferData } | null> {
     const stored = await transaction.idempotencyKey.findUnique({
       where: { bank_key: { bank: input.bank, key: input.key } },
     });
     if (!stored) return null;
     if (stored.requestHash !== input.requestHash) throw new IdempotencyKeyReusedError();
-    return { status: stored.responseStatus, body: stored.responseBody as TransferResponseBody };
+    return { status: stored.responseStatus, data: stored.responseBody as TransferData };
   }
 
   private async lockAccounts(
@@ -67,11 +66,11 @@ export class TransferRepository implements TransferRepositoryInterface {
 
   private async complete(
     transaction: Prisma.TransactionClient, input: StoredTransferInput,
-  ): Promise<TransferResponse> {
+  ): Promise<{ status: number; data: TransferData }> {
     const transfer = await transaction.transfer.create({
       data: { ...input.body, bank: input.bank, amount: BigInt(input.body.amount), status: 'COMPLETED' },
     });
-    const body: TransferResponseBody = successResponse('Transfer completed', {
+    const data: TransferData = {
       id: transfer.id,
       status: transfer.status,
       originCvu: transfer.originCvu,
@@ -81,14 +80,14 @@ export class TransferRepository implements TransferRepositoryInterface {
       concept: transfer.concept,
       description: transfer.description,
       createdAt: transfer.createdAt.toISOString(),
-    });
+    };
     const status = 201;
     await transaction.idempotencyKey.create({
       data: {
         bank: input.bank, key: input.key, requestHash: input.requestHash,
-        responseStatus: status, responseBody: body,
+        responseStatus: status, responseBody: data,
       },
     });
-    return { status, body };
+    return { status, data };
   }
 }
