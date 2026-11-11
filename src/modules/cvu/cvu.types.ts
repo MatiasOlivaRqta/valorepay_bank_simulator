@@ -27,6 +27,9 @@ export interface Cvu extends StoredCvuInput {
 
 export interface CvuRepositoryInterface {
   create(input: StoredCvuInput): Promise<Cvu>;
+  assignAlias(bank: Bank, cvu: string, alias: string): Promise<{ cvu: string; alias: string } | null>;
 }
 
 export class CvuCollisionError extends Error {}
+
+export class AliasAlreadyTakenError extends Error {}

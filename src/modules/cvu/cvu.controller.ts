@@ -1,10 +1,16 @@
 import type { Request, Response } from 'express';
 import { successResponse } from '../../http/successResponse.js';
-import { createCvuSchema } from './cvu.schema.js';
+import { assignAliasSchema, createCvuSchema } from './cvu.schema.js';
 import type { CvuService } from './cvu.service.js';
 
 export class CvuController {
   constructor(private readonly service: CvuService) {}
+
+  async assignAlias(request: Request<{ cvu: string }>, response: Response): Promise<void> {
+    const { alias } = assignAliasSchema.parse(request.body);
+    const data = await this.service.assignAlias(response.locals.bank, request.params.cvu, alias);
+    response.status(200).json(successResponse('Alias assigned', data));
+  }
 
   async create(request: Request, response: Response): Promise<void> {
     const input = createCvuSchema.parse(request.body);
