@@ -60,6 +60,16 @@ describe('GET /api/v1/banks/:bank/transfers', () => {
     expect(response.body.data).toEqual(created);
   });
 
+  it('returns the current transfer by key, not the snapshot stored at creation', async () => {
+    await prisma.transfer.update({ where: { id: created.id }, data: { description: 'Updated later' } });
+
+    const byKey = await get('a', 'by-idempotency-key/key-1');
+    const byId = await get('a', created.id);
+
+    expect(byKey.body.data.description).toBe('Updated later');
+    expect(byKey.body.data).toEqual(byId.body.data);
+  });
+
   it('returns 404 for a key with no completed transfer', async () => {
     const response = await get('a', 'by-idempotency-key/never-sent');
 

@@ -50,6 +50,7 @@ model IdempotencyKey {
   requestHash    String   @map("request_hash") @db.VarChar(64)
   responseStatus Int      @map("response_status")
   responseBody   Json     @map("response_body")
+  transferId     String?  @map("transfer_id") @db.Uuid
   createdAt      DateTime @default(now()) @map("created_at")
 
   @@unique([bank, key])

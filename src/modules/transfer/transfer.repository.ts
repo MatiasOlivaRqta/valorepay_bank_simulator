@@ -18,7 +18,11 @@ export class TransferRepository implements TransferRepositoryInterface {
     const stored = await prisma.idempotencyKey.findUnique({
       where: { bank_key: { bank, key } },
     });
-    return stored ? stored.responseBody as TransferData : null;
+    if (!stored || stored.transferId === null) return null;
+    const transfer = await prisma.transfer.findFirst({
+      where: { id: stored.transferId, bank },
+    });
+    return transfer ? this.toTransferData(transfer) : null;
   }
 
   async send(input: StoredTransferInput): Promise<{ status: number; data: TransferData }> {
@@ -91,7 +95,7 @@ export class TransferRepository implements TransferRepositoryInterface {
     await transaction.idempotencyKey.create({
       data: {
         bank: input.bank, key: input.key, requestHash: input.requestHash,
-        responseStatus: status, responseBody: data,
+        responseStatus: status, responseBody: data, transferId: transfer.id,
       },
     });
     return { status, data };
