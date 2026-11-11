@@ -14,3 +14,11 @@ export const sendTransferSchema = z.object({
 export const idempotencyKeySchema = z.object({
   'Idempotency-Key': z.string().min(1).max(100),
 });
+
+export const transferIdParamSchema = z.object({
+  id: z.uuid(),
+});
+
+export const idempotencyKeyParamSchema = z.object({
+  key: z.string().min(1).max(100),
+});
