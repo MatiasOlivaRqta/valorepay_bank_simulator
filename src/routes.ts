@@ -5,6 +5,10 @@ import { CvuController } from './modules/cvu/cvu.controller.js';
 import { CvuRepository } from './modules/cvu/cvu.repository.js';
 import { createCvuRouter } from './modules/cvu/cvu.routes.js';
 import { CvuService } from './modules/cvu/cvu.service.js';
+import { TransferController } from './modules/transfer/transfer.controller.js';
+import { TransferRepository } from './modules/transfer/transfer.repository.js';
+import { createTransferRouter } from './modules/transfer/transfer.routes.js';
+import { TransferService } from './modules/transfer/transfer.service.js';
 
 export function createRouter(): Router {
   const router = Router();
@@ -12,6 +16,7 @@ export function createRouter(): Router {
   bankRouter.use(resolveBank);
   bankRouter.use(apiKey);
   bankRouter.use('/cvus', createCvuRouter(new CvuController(new CvuService(new CvuRepository()))));
+  bankRouter.use('/transfers', createTransferRouter(new TransferController(new TransferService(new TransferRepository()))));
   router.use('/api/v1/banks/:bank', bankRouter);
   return router;
 }

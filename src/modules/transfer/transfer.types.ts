@@ -1,0 +1,59 @@
+export type Bank = 'A' | 'B';
+
+export enum TransferConcept {
+  ALQ = 'ALQ',
+  CUO = 'CUO',
+  EXP = 'EXP',
+  FAC = 'FAC',
+  PRE = 'PRE',
+  SEG = 'SEG',
+  HON = 'HON',
+  HAB = 'HAB',
+  VAR = 'VAR',
+}
+
+export interface SendTransferInput {
+  originCvu: string;
+  destinationCvu: string;
+  destinationCuit: string;
+  amount: number;
+  concept: TransferConcept;
+  description?: string;
+}
+
+export interface StoredTransferInput {
+  bank: Bank;
+  key: string;
+  requestHash: string;
+  body: SendTransferInput;
+}
+
+export type TransferResponseBody = {
+  message: string;
+  data: {
+    id: string;
+    status: 'COMPLETED';
+    originCvu: string;
+    destinationCvu: string;
+    destinationCuit: string;
+    amount: number;
+    concept: string;
+    description: string | null;
+    createdAt: string;
+  };
+};
+
+export interface TransferResponse {
+  status: number;
+  body: TransferResponseBody;
+}
+
+export interface TransferRepositoryInterface {
+  send(input: StoredTransferInput): Promise<TransferResponse>;
+}
+
+export class IdempotencyKeyReusedError extends Error {}
+
+export class InsufficientFundsError extends Error {}
+
+export class TransferNotFoundError extends Error {}
