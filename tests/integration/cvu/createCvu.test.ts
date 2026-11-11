@@ -63,3 +63,41 @@ describe('POST /api/v1/banks/a/cvus', () => {
     expect(await prisma.cvu.count()).toBe(0);
   });
 });
+
+describe('POST /api/v1/banks/b/cvus', () => {
+  const bankBEndpoint = '/api/v1/banks/b/cvus';
+  const bankBApiKey = process.env.BANK_B_API_KEY as string;
+
+  beforeEach(async () => {
+    await prisma.cvu.deleteMany();
+  });
+
+  it('creates a CVU in bank B with the same contract as bank A', async () => {
+    const response = await request(app).post(bankBEndpoint).set('X-Api-Key', bankBApiKey).send(validBody);
+
+    expect(response.status).toBe(201);
+    expect(response.body.message).toBe('CVU created');
+    expect(Object.keys(response.body.data).sort()).toEqual(
+      ['createdAt', 'cuit', 'cvu', 'id', 'ownerName', 'personType', 'pspCode'],
+    );
+    expect(response.body.data.cvu).toMatch(/^00012342\d{14}$/);
+    const stored = await prisma.cvu.findUnique({ where: { cvu: response.body.data.cvu } });
+    expect(stored?.bank).toBe('B');
+  });
+
+  it('rejects bank A key on bank B with 401 and creates nothing', async () => {
+    const response = await request(app).post(bankBEndpoint).set('X-Api-Key', apiKey).send(validBody);
+
+    expect(response.status).toBe(401);
+    expect(response.body.code).toBe('UNAUTHENTICATED');
+    expect(await prisma.cvu.count()).toBe(0);
+  });
+
+  it('rejects bank B key on bank A with 401 and creates nothing', async () => {
+    const response = await request(app).post(endpoint).set('X-Api-Key', bankBApiKey).send(validBody);
+
+    expect(response.status).toBe(401);
+    expect(response.body.code).toBe('UNAUTHENTICATED');
+    expect(await prisma.cvu.count()).toBe(0);
+  });
+});
