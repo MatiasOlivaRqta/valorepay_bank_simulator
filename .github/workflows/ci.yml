@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bank-simulator:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: bank-simulator
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: valorepay
+          POSTGRES_PASSWORD: valorepay_dev_password
+          POSTGRES_DB: bank_simulator_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U valorepay -d bank_simulator_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://valorepay:valorepay_dev_password@localhost:5433/bank_simulator_test
+      BANK_A_API_KEY: test-bank-a-key
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: bank-simulator
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: bank-simulator/package-lock.json
+      - run: npm ci
+      - run: npx prisma migrate deploy
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test
+      - run: npm run build
+      - run: npm audit --audit-level=high
