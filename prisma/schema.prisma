@@ -1,0 +1,30 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Bank {
+  A
+  B
+}
+
+enum PersonType {
+  F
+  J
+}
+
+model Cvu {
+  id         String     @id @default(uuid()) @db.Uuid
+  bank       Bank
+  cvu        String     @unique @db.VarChar(22)
+  pspCode    String     @map("psp_code") @db.VarChar(4)
+  ownerName  String     @map("owner_name") @db.VarChar(100)
+  cuit       String     @db.VarChar(11)
+  personType PersonType @map("person_type")
+  createdAt  DateTime   @default(now()) @map("created_at")
+
+  @@map("cvus")
+}

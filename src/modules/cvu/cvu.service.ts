@@ -1,0 +1,36 @@
+import { randomInt } from 'node:crypto';
+import { CvuCollisionError } from './cvu.types.js';
+import type { Bank, CreateCvuInput, Cvu, CvuRepositoryInterface } from './cvu.types.js';
+
+const CHECK_DIGIT_WEIGHTS = [3, 9, 7, 1, 3, 9, 7, 1, 3, 9, 7, 1, 3];
+const MAX_CREATION_ATTEMPTS = 5;
+const ACCOUNT_RANDOM_DIGITS = 12;
+
+export function checkDigit(block: string): number {
+  const offset = CHECK_DIGIT_WEIGHTS.length - block.length;
+  const sum = [...block].reduce(
+    (total, digit, index) => total + Number(digit) * CHECK_DIGIT_WEIGHTS[offset + index], 0,
+  );
+  return (10 - (sum % 10)) % 10;
+}
+
+export function generateCvu(pspCode: string): string {
+  const pspBlock = `000${pspCode}`;
+  const accountBlock = `0${Array.from({ length: ACCOUNT_RANDOM_DIGITS }, () => randomInt(10)).join('')}`;
+  return `${pspBlock}${checkDigit(pspBlock)}${accountBlock}${checkDigit(accountBlock)}`;
+}
+
+export class CvuService {
+  constructor(private readonly repository: CvuRepositoryInterface) {}
+
+  async create(bank: Bank, input: CreateCvuInput): Promise<Cvu> {
+    for (let attempt = 0; attempt < MAX_CREATION_ATTEMPTS; attempt++) {
+      try {
+        return await this.repository.create({ ...input, bank, cvu: generateCvu(input.pspCode) });
+      } catch (error: unknown) {
+        if (!(error instanceof CvuCollisionError) || attempt === MAX_CREATION_ATTEMPTS - 1) throw error;
+      }
+    }
+    throw new CvuCollisionError();
+  }
+}

@@ -1,0 +1,13 @@
+import { existsSync } from 'node:fs';
+import { loadEnvFile } from 'node:process';
+import { z } from 'zod';
+
+if (existsSync('.env')) loadEnvFile('.env');
+
+const environmentSchema = z.object({
+  DATABASE_URL: z.url().refine((value) => /^postgres(ql)?:/.test(value)),
+  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  BANK_A_API_KEY: z.string().min(1),
+});
+
+export const env = environmentSchema.parse(process.env);
