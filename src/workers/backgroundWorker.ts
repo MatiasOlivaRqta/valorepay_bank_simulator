@@ -7,10 +7,12 @@ export function startBackgroundWorker(processors: (() => Promise<void>)[], inter
     running = true;
     try {
       for (const processDue of processors) {
-        await processDue();
+        try {
+          await processDue();
+        } catch (error) {
+          logger.error({ err: error }, 'Background processing failed');
+        }
       }
-    } catch (error) {
-      logger.error({ err: error }, 'Webhook processing failed');
     } finally {
       running = false;
     }
