@@ -1,9 +1,9 @@
-import { createHmac, randomUUID } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 import { env } from '../../config/env.js';
 import { logger } from '../../config/logger.js';
 import { WEBHOOK_TIMEOUT_MS } from '../../constants/webhook.js';
-import type { Bank, TransferData, TransferReceivedNotifierInterface } from '../transfer/transfer.types.js';
-import type { TransferReceivedEvent } from './webhook.types.js';
+import type { Bank } from '../transfer/transfer.types.js';
+import type { WebhookEventData, WebhookRepositoryInterface } from './webhook.types.js';
 
 const webhookSecrets: Record<Bank, string> = {
   A: env.BANK_A_WEBHOOK_SECRET,
@@ -14,23 +14,26 @@ export function signWebhook(secret: string, timestamp: number, rawBody: string):
   return `sha256=${createHmac('sha256', secret).update(`${timestamp}.${rawBody}`).digest('hex')}`;
 }
 
-export class WebhookService implements TransferReceivedNotifierInterface {
-  async notify(bank: Bank, transfer: TransferData): Promise<void> {
-    const eventId = randomUUID();
+export function retryDelayInMs(attempts: number, baseDelayInMs: number): number {
+  return baseDelayInMs * 2 ** (attempts - 1);
+}
+
+export class WebhookService {
+  constructor(private readonly repository: WebhookRepositoryInterface) {}
+
+  async processDue(now: Date = new Date()): Promise<void> {
+    for (const event of await this.repository.findDue(now)) {
+      await this.deliver(event, now);
+    }
+  }
+
+  private async deliver(event: WebhookEventData, now: Date): Promise<void> {
+    const { id: eventId, bank } = event;
+    const attempts = event.attempts + 1;
+    let status: number | undefined;
     try {
-      const event: TransferReceivedEvent = {
-        id: eventId,
-        type: 'transfer.received',
-        bank,
-        data: {
-          transferId: transfer.id,
-          destinationCvu: transfer.destinationCvu,
-          amount: transfer.amount,
-          createdAt: transfer.createdAt,
-        },
-      };
       const timestamp = Math.floor(Date.now() / 1000);
-      const body = JSON.stringify(event);
+      const body = JSON.stringify(event.payload);
       const response = await fetch(env.WEBHOOK_URL, {
         method: 'POST',
         headers: {
@@ -42,11 +45,21 @@ export class WebhookService implements TransferReceivedNotifierInterface {
         body,
         signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS),
       });
-      if (!response.ok) {
-        logger.error({ eventId, bank, status: response.status }, 'Webhook delivery failed');
+      status = response.status;
+      if (response.ok) {
+        await this.repository.markDelivered(eventId, attempts);
+        return;
       }
     } catch {
-      logger.error({ eventId, bank }, 'Webhook delivery failed');
+      status = undefined;
+    }
+
+    if (attempts < env.WEBHOOK_MAX_ATTEMPTS) {
+      logger.warn({ eventId, bank, attempts, ...(status === undefined ? {} : { status }) }, 'Webhook delivery failed');
+      await this.repository.reschedule(eventId, attempts, new Date(now.getTime() + retryDelayInMs(attempts, env.WEBHOOK_RETRY_BASE_DELAY_MS)));
+    } else {
+      await this.repository.markFailed(eventId, attempts);
+      logger.error({ eventId, bank, attempts }, 'Webhook delivery failed permanently');
     }
   }
 }

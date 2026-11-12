@@ -7,14 +7,13 @@ import {
   IdempotencyKeyReusedError, InsufficientFundsError, TransferNotFoundError,
 } from './transfer.types.js';
 import type {
-  Bank, SendTransferInput, TransferReceivedNotifierInterface, TransferRepositoryInterface,
+  Bank, SendTransferInput, TransferRepositoryInterface,
   TransferResponse, TransferResponseBody,
 } from './transfer.types.js';
 
 export class TransferService {
   constructor(
     private readonly repository: TransferRepositoryInterface,
-    private readonly notifier: TransferReceivedNotifierInterface,
   ) {}
 
   async findById(bank: Bank, id: string): Promise<TransferResponseBody> {
@@ -32,8 +31,7 @@ export class TransferService {
   async send(bank: Bank, key: string, body: SendTransferInput): Promise<TransferResponse> {
     const requestHash = createHash('sha256').update(JSON.stringify(body)).digest('hex');
     try {
-      const { status, data, receivedBy } = await this.repository.send({ bank, key, requestHash, body });
-      if (receivedBy !== null) this.notifier.notify(receivedBy, data);
+      const { status, data } = await this.repository.send({ bank, key, requestHash, body });
       return { status, body: successResponse('Transfer completed', data) };
     } catch (error: unknown) {
       if (error instanceof IdempotencyKeyReusedError) throw new HttpError(ErrorCode.IdempotencyKeyReused);
