@@ -9,6 +9,9 @@ const environmentSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   BANK_A_API_KEY: z.string().min(1),
   BANK_B_API_KEY: z.string().min(1),
+  WEBHOOK_URL: z.url(),
+  BANK_A_WEBHOOK_SECRET: z.string().min(1),
+  BANK_B_WEBHOOK_SECRET: z.string().min(1),
   DEMO_KEY: z.string().min(1),
   SLOW_MODE_DELAY_MS: z.coerce.number().int().min(0).default(15000),
 });

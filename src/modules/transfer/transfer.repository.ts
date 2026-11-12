@@ -25,7 +25,7 @@ export class TransferRepository implements TransferRepositoryInterface {
     return transfer ? this.toTransferData(transfer) : null;
   }
 
-  async send(input: StoredTransferInput): Promise<{ status: number; data: TransferData }> {
+  async send(input: StoredTransferInput): Promise<{ status: number; data: TransferData; receivedBy: Bank | null }> {
     return prisma.$transaction(async (transaction) => {
       const stored = await this.findStored(transaction, input);
       if (stored) return stored;
@@ -59,19 +59,20 @@ export class TransferRepository implements TransferRepositoryInterface {
       await transaction.collectionAccount.update({
         where: { bank: destination.bank }, data: { balance: { increment: amount } },
       });
-      return this.complete(transaction, input);
+      const result = await this.complete(transaction, input);
+      return { ...result, receivedBy: destination.bank };
     });
   }
 
   private async findStored(
     transaction: Prisma.TransactionClient, input: StoredTransferInput,
-  ): Promise<{ status: number; data: TransferData } | null> {
+  ): Promise<{ status: number; data: TransferData; receivedBy: Bank | null } | null> {
     const stored = await transaction.idempotencyKey.findUnique({
       where: { bank_key: { bank: input.bank, key: input.key } },
     });
     if (!stored) return null;
     if (stored.requestHash !== input.requestHash) throw new IdempotencyKeyReusedError();
-    return { status: stored.responseStatus, data: stored.responseBody as TransferData };
+    return { status: stored.responseStatus, data: stored.responseBody as TransferData, receivedBy: null };
   }
 
   private async lockAccounts(

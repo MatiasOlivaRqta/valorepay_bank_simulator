@@ -4,7 +4,7 @@ Demo banking provider using Node.js 22.12+, TypeScript, Express and PostgreSQL 1
 
 ## Run locally
 
-Copy `.env.example` to `.env` and set `BANK_A_API_KEY`, `BANK_B_API_KEY` and `DEMO_KEY`. `DATABASE_URL` points to the simulator database; `PORT` defaults to `3000`. Install the pinned dependencies with `npm ci`. Installation generates the Prisma client.
+Copy `.env.example` to `.env` and set `BANK_A_API_KEY`, `BANK_B_API_KEY` and `DEMO_KEY`. Set `WEBHOOK_URL` to the integrator's webhook URL and set nonempty `BANK_A_WEBHOOK_SECRET` and `BANK_B_WEBHOOK_SECRET` for signing each destination bank's events. `DATABASE_URL` points to the simulator database; `PORT` defaults to `3000`. Install the pinned dependencies with `npm ci`. Installation generates the Prisma client.
 
 With PostgreSQL running and a database role allowed to create databases:
 
@@ -19,6 +19,35 @@ The endpoint accepts the `X-Api-Key` header and JSON fields `ownerName`, `cuit`,
 `GET /api/v1/banks/{bank}/collection-account` with `X-Api-Key` returns the bank and its collection account balance in cents.
 
 Use `PUT /api/v1/banks/{bank}/demo/mode` (`bank`: `a` or `b`) with `X-Demo-Key` set to `DEMO_KEY` and JSON `{ "mode": "down" }`, `{ "mode": "slow" }` or `{ "mode": "up" }`. It returns `200` with `{ "message": "Bank mode updated", "data": { "bank": "A", "mode": "down" } }` for bank A going down. Banks start up; modes are held in memory and reset on restart. A down bank's integrator endpoints return `503` with code `BANK_UNAVAILABLE`. A slow bank's integrator endpoints are delayed by `SLOW_MODE_DELAY_MS` milliseconds (default `15000`). The demo endpoint remains available to bring it back up and requires only the demo key. Missing or invalid demo keys return `401`; invalid modes return `422`; unknown banks return `404`.
+
+## Incoming transfer webhook
+
+After a transfer commits, the destination bank sends `POST {WEBHOOK_URL}`, including transfers within the same bank. Idempotent replays do not send another webhook. Delivery runs without awaiting it in the transfer service, with one attempt and a 3000 ms timeout. Delivery failures are logged without changing the transfer response; secrets, signatures and bodies are never logged.
+
+Headers:
+
+- `Content-Type: application/json`
+- `X-Webhook-Id`: event UUID, matching the body's `id`.
+- `X-Webhook-Timestamp`: Unix seconds.
+- `X-Webhook-Signature`: `sha256=<hex>`, the HMAC-SHA256 of `<timestamp>.<raw body>` using the destination bank's webhook secret.
+
+JSON body (`amount` is in cents; `createdAt` is the transfer's ISO timestamp):
+
+```json
+{
+  "id": "f6e48962-2576-4547-96e8-05d54cb71067",
+  "type": "transfer.received",
+  "bank": "B",
+  "data": {
+    "transferId": "transfer-id",
+    "destinationCvu": "0001234200000000000024",
+    "amount": 150000,
+    "createdAt": "2026-11-12T12:00:00.000Z"
+  }
+}
+```
+
+Tests use `http://127.0.0.1:4599/webhooks` with secrets `test-bank-a-webhook-secret` and `test-bank-b-webhook-secret`.
 
 ## Workspace Docker
 

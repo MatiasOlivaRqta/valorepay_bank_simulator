@@ -19,6 +19,7 @@ import { TransferController } from './modules/transfer/transfer.controller.js';
 import { TransferRepository } from './modules/transfer/transfer.repository.js';
 import { createTransferRouter } from './modules/transfer/transfer.routes.js';
 import { TransferService } from './modules/transfer/transfer.service.js';
+import { WebhookService } from './modules/webhook/webhook.service.js';
 
 export function createRouter(): Router {
   const router = Router();
@@ -31,7 +32,7 @@ export function createRouter(): Router {
   const cvuController = new CvuController(new CvuService(new CvuRepository()));
   bankRouter.use('/cvus', createCvuRouter(cvuController));
   bankRouter.use('/accounts', createAccountRouter(cvuController));
-  bankRouter.use('/transfers', createTransferRouter(new TransferController(new TransferService(new TransferRepository()))));
+  bankRouter.use('/transfers', createTransferRouter(new TransferController(new TransferService(new TransferRepository(), new WebhookService()))));
   bankRouter.use('/collection-account', createCollectionAccountRouter(new CollectionAccountController(new CollectionAccountService(new CollectionAccountRepository()))));
   router.use('/api/v1/banks/:bank', bankRouter);
   return router;
