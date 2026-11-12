@@ -17,6 +17,8 @@ const environmentSchema = z.object({
   BANK_B_WEBHOOK_SECRET: z.string().min(1),
   DEMO_KEY: z.string().min(1),
   SLOW_MODE_DELAY_MS: z.coerce.number().int().min(0).default(15000),
+  RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(20),
+  THROTTLED_RETRY_AFTER_SECONDS: z.coerce.number().int().min(1).default(30),
   TRANSFER_COMPLETION_MIN_MS: z.coerce.number().int().min(0).default(5000),
   TRANSFER_COMPLETION_MAX_MS: z.coerce.number().int().min(0).default(15000),
 }).refine((value) => value.TRANSFER_COMPLETION_MIN_MS <= value.TRANSFER_COMPLETION_MAX_MS, {

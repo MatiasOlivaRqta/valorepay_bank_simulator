@@ -15,4 +15,8 @@ export class DemoService {
   isSlow(bank: Bank): boolean {
     return this.modes.get(bank) === BankMode.Slow;
   }
+
+  isThrottled(bank: Bank): boolean {
+    return this.modes.get(bank) === BankMode.Throttled;
+  }
 }

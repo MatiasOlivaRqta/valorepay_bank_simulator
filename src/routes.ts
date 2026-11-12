@@ -3,6 +3,7 @@ import { env } from './config/env.js';
 import { apiKey } from './middlewares/apiKey.js';
 import { bankAvailability } from './middlewares/bankAvailability.js';
 import { demoKey } from './middlewares/demoKey.js';
+import { FixedWindowRateLimiter, rateLimit } from './middlewares/rateLimit.js';
 import { resolveBank } from './middlewares/resolveBank.js';
 import { CollectionAccountController } from './modules/collectionAccount/collectionAccount.controller.js';
 import { CollectionAccountRepository } from './modules/collectionAccount/collectionAccount.repository.js';
@@ -30,6 +31,7 @@ export function createRouter(): Router {
   bankRouter.use(resolveBank);
   bankRouter.use(bankAvailability(demoService, env.SLOW_MODE_DELAY_MS));
   bankRouter.use(apiKey);
+  bankRouter.use(rateLimit(demoService, new FixedWindowRateLimiter(env.RATE_LIMIT_PER_MINUTE), env.THROTTLED_RETRY_AFTER_SECONDS));
   const cvuController = new CvuController(new CvuService(new CvuRepository()));
   bankRouter.use('/cvus', createCvuRouter(cvuController));
   bankRouter.use('/accounts', createAccountRouter(cvuController));
