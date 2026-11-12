@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { env } from './config/env.js';
 import { apiKey } from './middlewares/apiKey.js';
 import { bankAvailability } from './middlewares/bankAvailability.js';
 import { demoKey } from './middlewares/demoKey.js';
@@ -21,7 +22,7 @@ export function createRouter(): Router {
   router.use('/api/v1/banks/:bank/demo', resolveBank, demoKey, createDemoRouter(new DemoController(demoService)));
   const bankRouter = Router({ mergeParams: true });
   bankRouter.use(resolveBank);
-  bankRouter.use(bankAvailability(demoService));
+  bankRouter.use(bankAvailability(demoService, env.SLOW_MODE_DELAY_MS));
   bankRouter.use(apiKey);
   const cvuController = new CvuController(new CvuService(new CvuRepository()));
   bankRouter.use('/cvus', createCvuRouter(cvuController));

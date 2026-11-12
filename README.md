@@ -16,7 +16,7 @@ npm run dev
 
 The endpoint accepts the `X-Api-Key` header and JSON fields `ownerName`, `cuit`, `personType` (`F` or `J`) and `pspCode` (four digits). A successful request returns `201` with `{message, data}`. Errors return `{message, data: null, code}` and validation errors include `errors` grouped by field.
 
-Use `PUT /api/v1/banks/{bank}/demo/mode` (`bank`: `a` or `b`) with `X-Demo-Key` set to `DEMO_KEY` and JSON `{ "mode": "down" }` or `{ "mode": "up" }`. It returns `200` with `{ "message": "Bank mode updated", "data": { "bank": "A", "mode": "down" } }` for bank A going down. Banks start up; modes are held in memory and reset on restart. A down bank's integrator endpoints return `503` with code `BANK_UNAVAILABLE`. The demo endpoint remains available to bring it back up and requires only the demo key. Missing or invalid demo keys return `401`; invalid modes return `422`; unknown banks return `404`.
+Use `PUT /api/v1/banks/{bank}/demo/mode` (`bank`: `a` or `b`) with `X-Demo-Key` set to `DEMO_KEY` and JSON `{ "mode": "down" }`, `{ "mode": "slow" }` or `{ "mode": "up" }`. It returns `200` with `{ "message": "Bank mode updated", "data": { "bank": "A", "mode": "down" } }` for bank A going down. Banks start up; modes are held in memory and reset on restart. A down bank's integrator endpoints return `503` with code `BANK_UNAVAILABLE`. A slow bank's integrator endpoints are delayed by `SLOW_MODE_DELAY_MS` milliseconds (default `15000`). The demo endpoint remains available to bring it back up and requires only the demo key. Missing or invalid demo keys return `401`; invalid modes return `422`; unknown banks return `404`.
 
 ## Workspace Docker
 

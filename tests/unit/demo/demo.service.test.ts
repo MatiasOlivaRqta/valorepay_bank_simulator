@@ -20,6 +20,16 @@ describe('DemoService', () => {
     expect(service.isDown(Bank.B)).toBe(false);
   });
 
+  it('puts a bank in slow mode without marking it down or affecting the other', () => {
+    const service = new DemoService();
+
+    service.setMode(Bank.A, BankMode.Slow);
+
+    expect(service.isSlow(Bank.A)).toBe(true);
+    expect(service.isDown(Bank.A)).toBe(false);
+    expect(service.isSlow(Bank.B)).toBe(false);
+  });
+
   it('brings a bank back up', () => {
     const service = new DemoService();
     service.setMode(Bank.A, BankMode.Down);
