@@ -4,11 +4,14 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { createApp } from '../../../src/app';
 import { prisma } from '../../../src/config/database';
 import { logger } from '../../../src/config/logger';
+import { TransferRepository } from '../../../src/modules/transfer/transfer.repository';
+import { TransferService } from '../../../src/modules/transfer/transfer.service';
 import { WebhookRepository } from '../../../src/modules/webhook/webhook.repository';
 import { WebhookService } from '../../../src/modules/webhook/webhook.service';
 import { FakeWebhookServer } from '../../support/webhookServer';
 
 const app = createApp();
+const transfers = new TransferService(new TransferRepository());
 const webhooks = new WebhookService(new WebhookRepository());
 const webhookServer = new FakeWebhookServer();
 const bankAKey = process.env.BANK_A_API_KEY as string;
@@ -57,8 +60,9 @@ describe('transfer.received webhook', () => {
 
   it('sends a transfer.received event from the destination bank', async () => {
     const transfer = await sendTransfer('webhook-key-1');
-    expect(transfer.status).toBe(201);
+    expect(transfer.status).toBe(202);
 
+    await transfers.completeDue();
     await webhooks.processDue();
 
     expect(webhookServer.received).toHaveLength(1);
@@ -82,6 +86,7 @@ describe('transfer.received webhook', () => {
   it('signs the webhook so the integrator can verify it with the bank secret', async () => {
     await sendTransfer('webhook-key-1');
 
+    await transfers.completeDue();
     await webhooks.processDue();
 
     const [webhook] = webhookServer.received;
@@ -93,9 +98,11 @@ describe('transfer.received webhook', () => {
 
   it('does not send a second webhook for an idempotent replay', async () => {
     await sendTransfer('webhook-key-1');
+    await transfers.completeDue();
     await webhooks.processDue();
 
     const replay = await sendTransfer('webhook-key-1');
+    await transfers.completeDue();
     await webhooks.processDue();
 
     expect(replay.status).toBe(201);
@@ -107,9 +114,10 @@ describe('transfer.received webhook', () => {
     const warnSpy = vi.spyOn(logger, 'warn');
 
     const transfer = await sendTransfer('webhook-key-1');
+    await transfers.completeDue();
     await webhooks.processDue();
 
-    expect(transfer.status).toBe(201);
+    expect(transfer.status).toBe(202);
     expect(warnSpy).toHaveBeenCalledWith(expect.anything(), 'Webhook delivery failed');
   });
 
@@ -118,9 +126,10 @@ describe('transfer.received webhook', () => {
     const warnSpy = vi.spyOn(logger, 'warn');
 
     const transfer = await sendTransfer('webhook-key-1');
+    await transfers.completeDue();
     await webhooks.processDue();
 
-    expect(transfer.status).toBe(201);
+    expect(transfer.status).toBe(202);
     expect(warnSpy).toHaveBeenCalledWith(expect.anything(), 'Webhook delivery failed');
   });
 });

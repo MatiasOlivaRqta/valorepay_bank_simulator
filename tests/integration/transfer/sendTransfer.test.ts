@@ -51,13 +51,13 @@ describe('POST /api/v1/banks/:bank/transfers', () => {
     await setBalance('B', initialBalance);
   });
 
-  it('moves the amount from the origin bank collection account to the destination one', async () => {
+  it('debits the origin bank and leaves a transfer to another bank pending', async () => {
     const response = await sendTransfer(transferBody, 'key-1');
 
-    expect(response.status).toBe(201);
-    expect(response.body.message).toBe('Transfer completed');
+    expect(response.status).toBe(202);
+    expect(response.body.message).toBe('Transfer accepted');
     expect(response.body.data).toMatchObject({
-      status: 'COMPLETED',
+      status: 'PENDING',
       originCvu,
       destinationCvu,
       destinationCuit: '20123456786',
@@ -66,7 +66,7 @@ describe('POST /api/v1/banks/:bank/transfers', () => {
     });
     expect(response.body.data.id).toEqual(expect.any(String));
     expect(await balanceOf('A')).toBe(850_000n);
-    expect(await balanceOf('B')).toBe(1_150_000n);
+    expect(await balanceOf('B')).toBe(initialBalance);
   });
 
   it('defaults the concept to VAR', async () => {
@@ -79,10 +79,10 @@ describe('POST /api/v1/banks/:bank/transfers', () => {
     const first = await sendTransfer(transferBody, 'key-1');
     const second = await sendTransfer(transferBody, 'key-1');
 
-    expect(second.status).toBe(201);
+    expect(second.status).toBe(202);
     expect(second.body).toEqual(first.body);
     expect(await balanceOf('A')).toBe(850_000n);
-    expect(await balanceOf('B')).toBe(1_150_000n);
+    expect(await balanceOf('B')).toBe(initialBalance);
     expect(await prisma.transfer.count()).toBe(1);
   });
 

@@ -4,6 +4,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { createApp } from '../../../src/app';
 import { prisma } from '../../../src/config/database';
 import { logger } from '../../../src/config/logger';
+import { TransferRepository } from '../../../src/modules/transfer/transfer.repository';
+import { TransferService } from '../../../src/modules/transfer/transfer.service';
 import { WebhookRepository } from '../../../src/modules/webhook/webhook.repository';
 import { WebhookService } from '../../../src/modules/webhook/webhook.service';
 import { FakeWebhookServer } from '../../support/webhookServer';
@@ -67,6 +69,7 @@ describe('webhook retries', () => {
 
   it('retries a failed delivery with the same id and body and a fresh valid signature', async () => {
     await sendTransfer();
+    await new TransferService(new TransferRepository()).completeDue();
     const firstAttemptAt = new Date();
     webhookServer.responseStatus = 500;
     await webhooks.processDue(firstAttemptAt);
@@ -85,6 +88,7 @@ describe('webhook retries', () => {
 
   it('waits for the backoff before retrying', async () => {
     await sendTransfer();
+    await new TransferService(new TransferRepository()).completeDue();
     const firstAttemptAt = new Date();
     webhookServer.responseStatus = 500;
     await webhooks.processDue(firstAttemptAt);
@@ -96,6 +100,7 @@ describe('webhook retries', () => {
 
   it('stops after five attempts and logs the event as failed', async () => {
     await sendTransfer();
+    await new TransferService(new TransferRepository()).completeDue();
     webhookServer.responseStatus = 500;
     const errorSpy = vi.spyOn(logger, 'error');
     let attemptAt = new Date();
@@ -113,7 +118,8 @@ describe('webhook retries', () => {
 
   it('delivers a pending webhook after the bank restarts', async () => {
     const transfer = await sendTransfer();
-    expect(transfer.status).toBe(201);
+    await new TransferService(new TransferRepository()).completeDue();
+    expect(transfer.status).toBe(202);
 
     const restarted = new WebhookService(new WebhookRepository());
     await restarted.processDue();

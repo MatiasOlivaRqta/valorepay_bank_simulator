@@ -65,7 +65,7 @@ describe('slow bank mode', () => {
     );
 
     expect(elapsedInMs).toBeGreaterThanOrEqual(delayInMs);
-    expect(response.status).toBe(201);
+    expect(response.status).toBe(202);
     const byId = await get('a', `transfers/${response.body.data.id}`);
     expect(byId.status).toBe(200);
     expect(byId.body.data).toEqual(response.body.data);

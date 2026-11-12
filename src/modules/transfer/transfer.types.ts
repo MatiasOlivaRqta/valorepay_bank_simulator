@@ -25,6 +25,7 @@ export interface SendTransferInput {
 }
 
 export interface StoredTransferInput {
+  completionDelayInMs: number;
   bank: Bank;
   key: string;
   requestHash: string;
@@ -42,7 +43,7 @@ export interface StoredReceiveTransferInput {
 
 export type TransferData = {
   id: string;
-  status: 'COMPLETED';
+  status: 'PENDING' | 'COMPLETED';
   originCvu: string;
   destinationCvu: string;
   destinationCuit: string;
@@ -63,6 +64,7 @@ export interface TransferResponse {
 }
 
 export interface TransferRepositoryInterface {
+  completeDue(now: Date): Promise<void>;
   send(input: StoredTransferInput): Promise<{ status: number; data: TransferData }>;
   receive(input: StoredReceiveTransferInput): Promise<{ status: number; data: TransferData }>;
   findById(bank: Bank, id: string): Promise<TransferData | null>;

@@ -58,11 +58,15 @@ export class TransferRepository implements TransferRepositoryInterface {
       await transaction.collectionAccount.update({
         where: { bank: input.bank }, data: { balance: { decrement: amount } },
       });
-      await transaction.collectionAccount.update({
-        where: { bank: destination.bank }, data: { balance: { increment: amount } },
-      });
-      const result = await this.complete(transaction, input);
-      await this.createReceivedEvent(transaction, destination.bank, result.data);
+      const sameBank = input.bank === destination.bank;
+      const completeAt = sameBank ? null : new Date(Date.now() + input.completionDelayInMs);
+      const result = await this.complete(transaction, input, completeAt);
+      if (sameBank) {
+        await transaction.collectionAccount.update({
+          where: { bank: destination.bank }, data: { balance: { increment: amount } },
+        });
+        await this.createReceivedEvent(transaction, destination.bank, result.data);
+      }
       return result;
     });
   }
@@ -93,6 +97,34 @@ export class TransferRepository implements TransferRepositoryInterface {
     });
   }
 
+  async completeDue(now: Date): Promise<void> {
+    const transfers = await prisma.transfer.findMany({
+      where: { status: 'PENDING', completeAt: { lte: now } },
+      orderBy: { completeAt: 'asc' },
+      take: 50,
+    });
+    for (const transfer of transfers) {
+      await prisma.$transaction(async (transaction) => {
+        const destination = await transaction.cvu.findUnique({
+          where: { cvu: transfer.destinationCvu }, select: { bank: true },
+        });
+        if (!destination) throw new DestinationNotFoundError();
+        const accounts = await this.lockAccounts(transaction, destination.bank, destination.bank);
+        if (!accounts.length) throw new TransferNotFoundError();
+        const updated = await transaction.transfer.updateMany({
+          where: { id: transfer.id, status: 'PENDING' }, data: { status: 'COMPLETED' },
+        });
+        if (updated.count === 0) return;
+        await transaction.collectionAccount.update({
+          where: { bank: destination.bank }, data: { balance: { increment: transfer.amount } },
+        });
+        await this.createReceivedEvent(transaction, destination.bank, this.toTransferData({
+          ...transfer, status: 'COMPLETED',
+        }));
+      });
+    }
+  }
+
   private async createReceivedEvent(
     transaction: Prisma.TransactionClient, bank: Bank, transfer: TransferData,
   ): Promise<void> {
@@ -121,7 +153,10 @@ export class TransferRepository implements TransferRepositoryInterface {
     });
     if (!stored) return null;
     if (stored.requestHash !== input.requestHash) throw new IdempotencyKeyReusedError();
-    return { status: stored.responseStatus, data: stored.responseBody as TransferData };
+    if (!stored.transferId) throw new TransferNotFoundError();
+    const transfer = await transaction.transfer.findUnique({ where: { id: stored.transferId } });
+    if (!transfer) throw new TransferNotFoundError();
+    return { status: transfer.status === 'PENDING' ? 202 : 201, data: this.toTransferData(transfer) };
   }
 
   private async lockAccounts(
@@ -135,13 +170,17 @@ export class TransferRepository implements TransferRepositoryInterface {
   }
 
   private async complete(
-    transaction: Prisma.TransactionClient, input: StoredTransferInput,
+    transaction: Prisma.TransactionClient, input: Omit<StoredTransferInput, 'completionDelayInMs'>,
+    completeAt: Date | null = null,
   ): Promise<{ status: number; data: TransferData }> {
     const transfer = await transaction.transfer.create({
-      data: { ...input.body, bank: input.bank, amount: BigInt(input.body.amount), status: 'COMPLETED' },
+      data: {
+        ...input.body, bank: input.bank, amount: BigInt(input.body.amount),
+        status: completeAt === null ? 'COMPLETED' : 'PENDING', completeAt,
+      },
     });
     const data = this.toTransferData(transfer);
-    const status = 201;
+    const status = transfer.status === 'PENDING' ? 202 : 201;
     await transaction.idempotencyKey.create({
       data: {
         bank: input.bank, key: input.key, requestHash: input.requestHash,

@@ -38,6 +38,8 @@ jobs:
       BANK_B_WEBHOOK_SECRET: test-bank-b-webhook-secret
       DEMO_KEY: test-demo-key
       SLOW_MODE_DELAY_MS: 200
+      TRANSFER_COMPLETION_MIN_MS: 0
+      TRANSFER_COMPLETION_MAX_MS: 0
     steps:
       - uses: actions/checkout@v4
         with:
