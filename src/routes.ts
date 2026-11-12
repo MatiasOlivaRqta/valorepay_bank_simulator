@@ -4,6 +4,10 @@ import { apiKey } from './middlewares/apiKey.js';
 import { bankAvailability } from './middlewares/bankAvailability.js';
 import { demoKey } from './middlewares/demoKey.js';
 import { resolveBank } from './middlewares/resolveBank.js';
+import { CollectionAccountController } from './modules/collectionAccount/collectionAccount.controller.js';
+import { CollectionAccountRepository } from './modules/collectionAccount/collectionAccount.repository.js';
+import { createCollectionAccountRouter } from './modules/collectionAccount/collectionAccount.routes.js';
+import { CollectionAccountService } from './modules/collectionAccount/collectionAccount.service.js';
 import { CvuController } from './modules/cvu/cvu.controller.js';
 import { CvuRepository } from './modules/cvu/cvu.repository.js';
 import { createAccountRouter, createCvuRouter } from './modules/cvu/cvu.routes.js';
@@ -28,6 +32,7 @@ export function createRouter(): Router {
   bankRouter.use('/cvus', createCvuRouter(cvuController));
   bankRouter.use('/accounts', createAccountRouter(cvuController));
   bankRouter.use('/transfers', createTransferRouter(new TransferController(new TransferService(new TransferRepository()))));
+  bankRouter.use('/collection-account', createCollectionAccountRouter(new CollectionAccountController(new CollectionAccountService(new CollectionAccountRepository()))));
   router.use('/api/v1/banks/:bank', bankRouter);
   return router;
 }
