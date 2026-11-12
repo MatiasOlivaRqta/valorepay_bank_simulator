@@ -1,5 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import type { Prisma, Transfer } from '@prisma/client';
 import { prisma } from '../../config/database.js';
+import type { TransferReceivedEvent } from '../webhook/webhook.types.js';
 import {
   DestinationCuitMismatchError, DestinationNotFoundError,
   IdempotencyKeyReusedError, InsufficientFundsError, TransferNotFoundError,
@@ -25,7 +27,7 @@ export class TransferRepository implements TransferRepositoryInterface {
     return transfer ? this.toTransferData(transfer) : null;
   }
 
-  async send(input: StoredTransferInput): Promise<{ status: number; data: TransferData; receivedBy: Bank | null }> {
+  async send(input: StoredTransferInput): Promise<{ status: number; data: TransferData }> {
     return prisma.$transaction(async (transaction) => {
       const stored = await this.findStored(transaction, input);
       if (stored) return stored;
@@ -60,19 +62,40 @@ export class TransferRepository implements TransferRepositoryInterface {
         where: { bank: destination.bank }, data: { balance: { increment: amount } },
       });
       const result = await this.complete(transaction, input);
-      return { ...result, receivedBy: destination.bank };
+      const id = randomUUID();
+      const payload: TransferReceivedEvent = {
+        id,
+        type: 'transfer.received',
+        bank: destination.bank,
+        data: {
+          transferId: result.data.id,
+          destinationCvu: result.data.destinationCvu,
+          amount: result.data.amount,
+          createdAt: result.data.createdAt,
+        },
+      };
+      await transaction.webhookEvent.create({
+        data: {
+          id,
+          bank: destination.bank,
+          payload,
+          status: 'PENDING',
+          nextAttemptAt: new Date(),
+        },
+      });
+      return result;
     });
   }
 
   private async findStored(
     transaction: Prisma.TransactionClient, input: StoredTransferInput,
-  ): Promise<{ status: number; data: TransferData; receivedBy: Bank | null } | null> {
+  ): Promise<{ status: number; data: TransferData } | null> {
     const stored = await transaction.idempotencyKey.findUnique({
       where: { bank_key: { bank: input.bank, key: input.key } },
     });
     if (!stored) return null;
     if (stored.requestHash !== input.requestHash) throw new IdempotencyKeyReusedError();
-    return { status: stored.responseStatus, data: stored.responseBody as TransferData, receivedBy: null };
+    return { status: stored.responseStatus, data: stored.responseBody as TransferData };
   }
 
   private async lockAccounts(

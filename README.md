@@ -22,7 +22,11 @@ Use `PUT /api/v1/banks/{bank}/demo/mode` (`bank`: `a` or `b`) with `X-Demo-Key` 
 
 ## Incoming transfer webhook
 
-After a transfer commits, the destination bank sends `POST {WEBHOOK_URL}`, including transfers within the same bank. Idempotent replays do not send another webhook. Delivery runs without awaiting it in the transfer service, with one attempt and a 3000 ms timeout. Delivery failures are logged without changing the transfer response; secrets, signatures and bodies are never logged.
+Each transfer stores a pending webhook in the same database transaction, including transfers within the same bank. Idempotent replays do not create another event. After commit, a worker sends `POST {WEBHOOK_URL}` for the destination bank with a 3000 ms timeout per attempt. Pending events survive restarts. Delivery failures do not change the transfer response; secrets, signatures and bodies are never logged.
+
+`WEBHOOK_WORKER_INTERVAL_MS` controls the worker interval (default `1000`, minimum `1`). The first attempt runs on the next available worker tick. `WEBHOOK_MAX_ATTEMPTS` limits total attempts (default `5`, minimum `1`). Failed deliveries retry with exponential backoff: `WEBHOOK_RETRY_BASE_DELAY_MS` (default `3000`, minimum `0`) multiplied by `2 ** (attempts - 1)`. With defaults, retry delays are 3, 6, 12 and 24 seconds. Retry failures log a warning; the final failure marks the event failed and logs an error.
+
+The event id and body stay the same across all attempts so integrators can deduplicate. Each attempt recomputes `X-Webhook-Timestamp` and `X-Webhook-Signature` using the current timestamp.
 
 Headers:
 

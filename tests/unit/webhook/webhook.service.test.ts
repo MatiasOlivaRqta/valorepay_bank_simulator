@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { signWebhook } from '../../../src/modules/webhook/webhook.service';
+import { retryDelayInMs, signWebhook } from '../../../src/modules/webhook/webhook.service';
+
+describe('retryDelayInMs', () => {
+  it('doubles a 3 second base delay on every attempt', () => {
+    expect([1, 2, 3, 4].map((attempts) => retryDelayInMs(attempts, 3000))).toEqual([3000, 6000, 12000, 24000]);
+  });
+});
 
 const body = '{"hello":"world"}';
 

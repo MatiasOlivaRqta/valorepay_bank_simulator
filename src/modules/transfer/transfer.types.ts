@@ -51,13 +51,9 @@ export interface TransferResponse {
 }
 
 export interface TransferRepositoryInterface {
-  send(input: StoredTransferInput): Promise<{ status: number; data: TransferData; receivedBy: Bank | null }>;
+  send(input: StoredTransferInput): Promise<{ status: number; data: TransferData }>;
   findById(bank: Bank, id: string): Promise<TransferData | null>;
   findByIdempotencyKey(bank: Bank, key: string): Promise<TransferData | null>;
-}
-
-export interface TransferReceivedNotifierInterface {
-  notify(bank: Bank, transfer: TransferData): void;
 }
 
 export class IdempotencyKeyReusedError extends Error {}
