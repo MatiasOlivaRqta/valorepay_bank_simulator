@@ -13,6 +13,7 @@ export default defineConfig({
       BANK_B_WEBHOOK_SECRET: 'test-bank-b-webhook-secret',
       DEMO_KEY: 'test-demo-key',
       SLOW_MODE_DELAY_MS: '200',
+      RATE_LIMIT_PER_MINUTE: '1000',
       TRANSFER_COMPLETION_MIN_MS: '0',
       TRANSFER_COMPLETION_MAX_MS: '0',
     },
