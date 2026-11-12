@@ -8,3 +8,9 @@ export function createTransferRouter(controller: TransferController): Router {
   router.get('/:id', (request, response) => controller.findById(request, response));
   return router;
 }
+
+export function createIncomingTransferRouter(controller: TransferController): Router {
+  const router = Router({ mergeParams: true });
+  router.post('/', (request, response) => controller.receive(request, response));
+  return router;
+}

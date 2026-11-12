@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import {
-  idempotencyKeyParamSchema, idempotencyKeySchema, sendTransferSchema, transferIdParamSchema,
+  idempotencyKeyParamSchema, idempotencyKeySchema, receiveTransferSchema,
+  sendTransferSchema, transferIdParamSchema,
 } from './transfer.schema.js';
 import type { TransferService } from './transfer.service.js';
 
@@ -25,6 +26,15 @@ export class TransferController {
     });
     const body = sendTransferSchema.parse(request.body);
     const result = await this.service.send(response.locals.bank, key, body);
+    response.status(result.status).json(result.body);
+  }
+
+  async receive(request: Request, response: Response): Promise<void> {
+    const { 'Idempotency-Key': key } = idempotencyKeySchema.parse({
+      'Idempotency-Key': request.get('Idempotency-Key'),
+    });
+    const body = receiveTransferSchema.parse(request.body);
+    const result = await this.service.receive(response.locals.bank, key, body);
     response.status(result.status).json(result.body);
   }
 }

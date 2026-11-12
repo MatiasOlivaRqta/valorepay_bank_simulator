@@ -1,3 +1,6 @@
+import type { z } from 'zod';
+import type { receiveTransferSchema } from './transfer.schema.js';
+
 export type Bank = 'A' | 'B';
 
 export enum TransferConcept {
@@ -28,6 +31,15 @@ export interface StoredTransferInput {
   body: SendTransferInput;
 }
 
+export type ReceiveTransferInput = z.infer<typeof receiveTransferSchema>;
+
+export interface StoredReceiveTransferInput {
+  bank: Bank;
+  key: string;
+  requestHash: string;
+  body: ReceiveTransferInput;
+}
+
 export type TransferData = {
   id: string;
   status: 'COMPLETED';
@@ -52,6 +64,7 @@ export interface TransferResponse {
 
 export interface TransferRepositoryInterface {
   send(input: StoredTransferInput): Promise<{ status: number; data: TransferData }>;
+  receive(input: StoredReceiveTransferInput): Promise<{ status: number; data: TransferData }>;
   findById(bank: Bank, id: string): Promise<TransferData | null>;
   findByIdempotencyKey(bank: Bank, key: string): Promise<TransferData | null>;
 }
