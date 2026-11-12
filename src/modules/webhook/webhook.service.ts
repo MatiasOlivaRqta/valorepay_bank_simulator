@@ -30,11 +30,11 @@ export class WebhookService {
   private async deliver(event: WebhookEventData, now: Date): Promise<void> {
     const { id: eventId, bank } = event;
     const attempts = event.attempts + 1;
-    let status: number | undefined;
+    const timestamp = Math.floor(Date.now() / 1000);
+    const body = JSON.stringify(event.payload);
+    let response: Response | undefined;
     try {
-      const timestamp = Math.floor(Date.now() / 1000);
-      const body = JSON.stringify(event.payload);
-      const response = await fetch(env.WEBHOOK_URL, {
+      response = await fetch(env.WEBHOOK_URL, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -45,14 +45,15 @@ export class WebhookService {
         body,
         signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS),
       });
-      status = response.status;
-      if (response.ok) {
-        await this.repository.markDelivered(eventId, attempts);
-        return;
-      }
     } catch {
-      status = undefined;
+      response = undefined;
     }
+
+    if (response?.ok) {
+      await this.repository.markDelivered(eventId, attempts);
+      return;
+    }
+    const status = response?.status;
 
     if (attempts < env.WEBHOOK_MAX_ATTEMPTS) {
       logger.warn({ eventId, bank, attempts, ...(status === undefined ? {} : { status }) }, 'Webhook delivery failed');
