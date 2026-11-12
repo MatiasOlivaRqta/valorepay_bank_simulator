@@ -1,6 +1,7 @@
 export enum ErrorCode {
   ValidationError = 'VALIDATION_ERROR',
   Unauthenticated = 'UNAUTHENTICATED',
+  BankUnavailable = 'BANK_UNAVAILABLE',
   NotFound = 'NOT_FOUND',
   AliasAlreadyTaken = 'ALIAS_ALREADY_TAKEN',
   IdempotencyKeyReused = 'IDEMPOTENCY_KEY_REUSED',

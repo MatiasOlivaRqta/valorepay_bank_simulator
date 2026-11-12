@@ -4,7 +4,7 @@ Demo banking provider using Node.js 22.12+, TypeScript, Express and PostgreSQL 1
 
 ## Run locally
 
-Copy `.env.example` to `.env` and set `BANK_A_API_KEY` and `BANK_B_API_KEY`. `DATABASE_URL` points to the simulator database; `PORT` defaults to `3000`. Install the pinned dependencies with `npm ci`. Installation generates the Prisma client.
+Copy `.env.example` to `.env` and set `BANK_A_API_KEY`, `BANK_B_API_KEY` and `DEMO_KEY`. `DATABASE_URL` points to the simulator database; `PORT` defaults to `3000`. Install the pinned dependencies with `npm ci`. Installation generates the Prisma client.
 
 With PostgreSQL running and a database role allowed to create databases:
 
@@ -16,13 +16,15 @@ npm run dev
 
 The endpoint accepts the `X-Api-Key` header and JSON fields `ownerName`, `cuit`, `personType` (`F` or `J`) and `pspCode` (four digits). A successful request returns `201` with `{message, data}`. Errors return `{message, data: null, code}` and validation errors include `errors` grouped by field.
 
+Use `PUT /api/v1/banks/{bank}/demo/mode` (`bank`: `a` or `b`) with `X-Demo-Key` set to `DEMO_KEY` and JSON `{ "mode": "down" }` or `{ "mode": "up" }`. It returns `200` with `{ "message": "Bank mode updated", "data": { "bank": "A", "mode": "down" } }` for bank A going down. Banks start up; modes are held in memory and reset on restart. A down bank's integrator endpoints return `503` with code `BANK_UNAVAILABLE`. The demo endpoint remains available to bring it back up and requires only the demo key. Missing or invalid demo keys return `401`; invalid modes return `422`; unknown banks return `404`.
+
 ## Workspace Docker
 
 Set `BANK_A_API_KEY` and `BANK_B_API_KEY` in the root workspace `.env`, then run `docker compose up -d bank-simulator` from the workspace root. Startup creates `bank_simulator` and `bank_simulator_test` if missing and migrates the application database. The API is available at `http://localhost:3200`. The existing PostgreSQL initialization script is not used to create these databases.
 
 ## Verify
 
-Tests always use `postgresql://valorepay:valorepay_dev_password@localhost:5433/bank_simulator_test`, `test-bank-a-key` and `test-bank-b-key`. Migrate this dedicated test database before running the suite. Integration tests delete CVUs in that database.
+Tests always use `postgresql://valorepay:valorepay_dev_password@localhost:5433/bank_simulator_test`, `test-bank-a-key`, `test-bank-b-key` and demo key `test-demo-key`. Migrate this dedicated test database before running the suite. Integration tests delete CVUs in that database.
 
 ```sh
 DATABASE_URL=postgresql://valorepay:valorepay_dev_password@localhost:5433/bank_simulator_test npm run prisma:migrate
