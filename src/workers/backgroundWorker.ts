@@ -1,13 +1,14 @@
-import { logger } from '../../config/logger.js';
-import type { WebhookService } from './webhook.service.js';
+import { logger } from '../config/logger.js';
 
-export function startWebhookWorker(service: WebhookService, intervalInMs: number): () => void {
+export function startBackgroundWorker(processors: (() => Promise<void>)[], intervalInMs: number): () => void {
   let running = false;
   const timer = setInterval(async () => {
     if (running) return;
     running = true;
     try {
-      await service.processDue();
+      for (const processDue of processors) {
+        await processDue();
+      }
     } catch (error) {
       logger.error({ err: error }, 'Webhook processing failed');
     } finally {

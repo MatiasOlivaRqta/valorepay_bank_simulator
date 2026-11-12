@@ -89,7 +89,7 @@ describe('POST /api/v1/banks/:bank/transfers rejections', () => {
 
     const response = await sendTransfer(transferBody);
 
-    expect(response.status).toBe(201);
+    expect(response.status).toBe(202);
     expect(await balanceOf('A')).toBe(850_000n);
   });
 });

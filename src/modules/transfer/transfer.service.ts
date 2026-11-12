@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { env } from '../../config/env.js';
 import { ErrorCode } from '../../constants/errorCode.js';
 import { successResponse } from '../../http/successResponse.js';
 import { HttpError } from '../../middlewares/httpError.js';
@@ -11,10 +12,18 @@ import type {
   TransferResponse, TransferResponseBody,
 } from './transfer.types.js';
 
+export function completionDelayInMs(random: number, minInMs: number, maxInMs: number): number {
+  return minInMs + Math.floor(random * (maxInMs - minInMs + 1));
+}
+
 export class TransferService {
   constructor(
     private readonly repository: TransferRepositoryInterface,
   ) {}
+
+  async completeDue(now: Date = new Date()): Promise<void> {
+    await this.repository.completeDue(now);
+  }
 
   async findById(bank: Bank, id: string): Promise<TransferResponseBody> {
     const data = await this.repository.findById(bank, id);
@@ -31,8 +40,10 @@ export class TransferService {
   async send(bank: Bank, key: string, body: SendTransferInput): Promise<TransferResponse> {
     const requestHash = createHash('sha256').update(JSON.stringify(body)).digest('hex');
     try {
-      const { status, data } = await this.repository.send({ bank, key, requestHash, body });
-      return { status, body: successResponse('Transfer completed', data) };
+      const delay = completionDelayInMs(Math.random(), env.TRANSFER_COMPLETION_MIN_MS, env.TRANSFER_COMPLETION_MAX_MS);
+      const { status, data } = await this.repository.send({ bank, key, requestHash, body, completionDelayInMs: delay });
+      const message = data.status === 'PENDING' ? 'Transfer accepted' : 'Transfer completed';
+      return { status, body: successResponse(message, data) };
     } catch (error: unknown) {
       this.throwMappedError(error);
     }

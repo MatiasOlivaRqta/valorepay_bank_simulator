@@ -2,6 +2,8 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../../src/app';
 import { prisma } from '../../../src/config/database';
+import { TransferRepository } from '../../../src/modules/transfer/transfer.repository';
+import { TransferService } from '../../../src/modules/transfer/transfer.service';
 
 const app = createApp();
 const apiKeys = { a: process.env.BANK_A_API_KEY as string, b: process.env.BANK_B_API_KEY as string };
@@ -51,7 +53,8 @@ describe('GET /api/v1/banks/:bank/collection-account', () => {
       .set('X-Api-Key', apiKeys.a)
       .set('Idempotency-Key', 'balance-key-1')
       .send({ originCvu, destinationCvu, destinationCuit: '20123456786', amount: 150000 });
-    expect(transfer.status).toBe(201);
+    expect(transfer.status).toBe(202);
+    await new TransferService(new TransferRepository()).completeDue();
 
     const bankA = await getCollectionAccount('a');
     const bankB = await getCollectionAccount('b');

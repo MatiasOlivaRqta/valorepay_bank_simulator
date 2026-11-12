@@ -50,7 +50,7 @@ describe('GET /api/v1/banks/:bank/transfers', () => {
     expect(response.status).toBe(200);
     expect(response.body.message).toBe('Transfer found');
     expect(response.body.data).toEqual(created);
-    expect(response.body.data.status).toBe('COMPLETED');
+    expect(response.body.data.status).toBe('PENDING');
   });
 
   it('returns a transfer by its idempotency key', async () => {
