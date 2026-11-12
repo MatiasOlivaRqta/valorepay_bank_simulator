@@ -7,7 +7,7 @@ import {
   IdempotencyKeyReusedError, InsufficientFundsError, TransferNotFoundError,
 } from './transfer.types.js';
 import type {
-  Bank, SendTransferInput, TransferRepositoryInterface,
+  Bank, ReceiveTransferInput, SendTransferInput, TransferRepositoryInterface,
   TransferResponse, TransferResponseBody,
 } from './transfer.types.js';
 
@@ -34,12 +34,26 @@ export class TransferService {
       const { status, data } = await this.repository.send({ bank, key, requestHash, body });
       return { status, body: successResponse('Transfer completed', data) };
     } catch (error: unknown) {
-      if (error instanceof IdempotencyKeyReusedError) throw new HttpError(ErrorCode.IdempotencyKeyReused);
-      if (error instanceof InsufficientFundsError) throw new HttpError(ErrorCode.InsufficientFunds);
-      if (error instanceof TransferNotFoundError) throw new HttpError(ErrorCode.NotFound);
-      if (error instanceof DestinationNotFoundError) throw new HttpError(ErrorCode.DestinationNotFound);
-      if (error instanceof DestinationCuitMismatchError) throw new HttpError(ErrorCode.DestinationCuitMismatch);
-      throw error;
+      this.throwMappedError(error);
     }
+  }
+
+  async receive(bank: Bank, key: string, body: ReceiveTransferInput): Promise<TransferResponse> {
+    const requestHash = createHash('sha256').update(JSON.stringify(body)).digest('hex');
+    try {
+      const { status, data } = await this.repository.receive({ bank, key, requestHash, body });
+      return { status, body: successResponse('Transfer received', data) };
+    } catch (error: unknown) {
+      this.throwMappedError(error);
+    }
+  }
+
+  private throwMappedError(error: unknown): never {
+    if (error instanceof IdempotencyKeyReusedError) throw new HttpError(ErrorCode.IdempotencyKeyReused);
+    if (error instanceof InsufficientFundsError) throw new HttpError(ErrorCode.InsufficientFunds);
+    if (error instanceof TransferNotFoundError) throw new HttpError(ErrorCode.NotFound);
+    if (error instanceof DestinationNotFoundError) throw new HttpError(ErrorCode.DestinationNotFound);
+    if (error instanceof DestinationCuitMismatchError) throw new HttpError(ErrorCode.DestinationCuitMismatch);
+    throw error;
   }
 }

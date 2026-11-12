@@ -7,7 +7,7 @@ import {
   IdempotencyKeyReusedError, InsufficientFundsError, TransferNotFoundError,
 } from './transfer.types.js';
 import type {
-  Bank, StoredTransferInput, TransferData, TransferRepositoryInterface,
+  Bank, StoredReceiveTransferInput, StoredTransferInput, TransferData, TransferRepositoryInterface,
 } from './transfer.types.js';
 
 export class TransferRepository implements TransferRepositoryInterface {
@@ -62,33 +62,59 @@ export class TransferRepository implements TransferRepositoryInterface {
         where: { bank: destination.bank }, data: { balance: { increment: amount } },
       });
       const result = await this.complete(transaction, input);
-      const id = randomUUID();
-      const payload: TransferReceivedEvent = {
-        id,
-        type: 'transfer.received',
-        bank: destination.bank,
-        data: {
-          transferId: result.data.id,
-          destinationCvu: result.data.destinationCvu,
-          amount: result.data.amount,
-          createdAt: result.data.createdAt,
-        },
-      };
-      await transaction.webhookEvent.create({
-        data: {
-          id,
-          bank: destination.bank,
-          payload,
-          status: 'PENDING',
-          nextAttemptAt: new Date(),
-        },
-      });
+      await this.createReceivedEvent(transaction, destination.bank, result.data);
       return result;
     });
   }
 
+  async receive(input: StoredReceiveTransferInput): Promise<{ status: number; data: TransferData }> {
+    return prisma.$transaction(async (transaction) => {
+      const stored = await this.findStored(transaction, input);
+      if (stored) return stored;
+
+      const destination = await transaction.cvu.findFirst({
+        where: { bank: input.bank, cvu: input.body.destinationCvu }, select: { cuit: true },
+      });
+      if (!destination) throw new DestinationNotFoundError();
+
+      const accounts = await this.lockAccounts(transaction, input.bank, input.bank);
+      const replay = await this.findStored(transaction, input);
+      if (replay) return replay;
+      if (!accounts.length) throw new TransferNotFoundError();
+
+      await transaction.collectionAccount.update({
+        where: { bank: input.bank }, data: { balance: { increment: BigInt(input.body.amount) } },
+      });
+      const result = await this.complete(transaction, {
+        ...input, body: { ...input.body, destinationCuit: destination.cuit },
+      });
+      await this.createReceivedEvent(transaction, input.bank, result.data);
+      return result;
+    });
+  }
+
+  private async createReceivedEvent(
+    transaction: Prisma.TransactionClient, bank: Bank, transfer: TransferData,
+  ): Promise<void> {
+    const id = randomUUID();
+    const payload: TransferReceivedEvent = {
+      id,
+      type: 'transfer.received',
+      bank,
+      data: {
+        transferId: transfer.id,
+        destinationCvu: transfer.destinationCvu,
+        amount: transfer.amount,
+        createdAt: transfer.createdAt,
+      },
+    };
+    await transaction.webhookEvent.create({
+      data: { id, bank, payload, status: 'PENDING', nextAttemptAt: new Date() },
+    });
+  }
+
   private async findStored(
-    transaction: Prisma.TransactionClient, input: StoredTransferInput,
+    transaction: Prisma.TransactionClient, input: Pick<StoredTransferInput, 'bank' | 'key' | 'requestHash'>,
   ): Promise<{ status: number; data: TransferData } | null> {
     const stored = await transaction.idempotencyKey.findUnique({
       where: { bank_key: { bank: input.bank, key: input.key } },

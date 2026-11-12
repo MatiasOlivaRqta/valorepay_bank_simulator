@@ -17,12 +17,14 @@ import { createDemoRouter } from './modules/demo/demo.routes.js';
 import { DemoService } from './modules/demo/demo.service.js';
 import { TransferController } from './modules/transfer/transfer.controller.js';
 import { TransferRepository } from './modules/transfer/transfer.repository.js';
-import { createTransferRouter } from './modules/transfer/transfer.routes.js';
+import { createIncomingTransferRouter, createTransferRouter } from './modules/transfer/transfer.routes.js';
 import { TransferService } from './modules/transfer/transfer.service.js';
 
 export function createRouter(): Router {
   const router = Router();
   const demoService = new DemoService();
+  const transferController = new TransferController(new TransferService(new TransferRepository()));
+  router.use('/api/v1/banks/:bank/demo/incoming-transfers', resolveBank, demoKey, createIncomingTransferRouter(transferController));
   router.use('/api/v1/banks/:bank/demo', resolveBank, demoKey, createDemoRouter(new DemoController(demoService)));
   const bankRouter = Router({ mergeParams: true });
   bankRouter.use(resolveBank);
@@ -31,7 +33,7 @@ export function createRouter(): Router {
   const cvuController = new CvuController(new CvuService(new CvuRepository()));
   bankRouter.use('/cvus', createCvuRouter(cvuController));
   bankRouter.use('/accounts', createAccountRouter(cvuController));
-  bankRouter.use('/transfers', createTransferRouter(new TransferController(new TransferService(new TransferRepository()))));
+  bankRouter.use('/transfers', createTransferRouter(transferController));
   bankRouter.use('/collection-account', createCollectionAccountRouter(new CollectionAccountController(new CollectionAccountService(new CollectionAccountRepository()))));
   router.use('/api/v1/banks/:bank', bankRouter);
   return router;
