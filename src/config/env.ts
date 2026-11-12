@@ -10,6 +10,7 @@ const environmentSchema = z.object({
   BANK_A_API_KEY: z.string().min(1),
   BANK_B_API_KEY: z.string().min(1),
   DEMO_KEY: z.string().min(1),
+  SLOW_MODE_DELAY_MS: z.coerce.number().int().min(0).default(15000),
 });
 
 export const env = environmentSchema.parse(process.env);

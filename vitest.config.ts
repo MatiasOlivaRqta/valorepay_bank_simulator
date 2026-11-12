@@ -9,6 +9,7 @@ export default defineConfig({
       BANK_A_API_KEY: 'test-bank-a-key',
       BANK_B_API_KEY: 'test-bank-b-key',
       DEMO_KEY: 'test-demo-key',
+      SLOW_MODE_DELAY_MS: '200',
     },
   },
 });
