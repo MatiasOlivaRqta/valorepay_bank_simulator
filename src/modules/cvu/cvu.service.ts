@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { ErrorCode } from '../../constants/errorCode.js';
 import { HttpError } from '../../middlewares/httpError.js';
-import { AliasAlreadyTakenError, CvuCollisionError } from './cvu.types.js';
+import { AliasAlreadyTakenError, CvuAlreadyClosedError, CvuCollisionError } from './cvu.types.js';
 import type { AccountOwner, Bank, BankCvu, CreateCvuInput, Cvu, CvuRepositoryInterface } from './cvu.types.js';
 
 const CHECK_DIGIT_WEIGHTS = [3, 9, 7, 1, 3, 9, 7, 1, 3, 9, 7, 1, 3];
@@ -63,5 +63,16 @@ export class CvuService {
       }
     }
     throw new CvuCollisionError();
+  }
+
+  async close(bank: Bank, cvu: string): Promise<BankCvu> {
+    try {
+      const result = await this.repository.close(bank, cvu);
+      if (result === null) throw new HttpError(ErrorCode.NotFound);
+      return result;
+    } catch (error: unknown) {
+      if (error instanceof CvuAlreadyClosedError) throw new HttpError(ErrorCode.CvuAlreadyClosed);
+      throw error;
+    }
   }
 }

@@ -30,6 +30,12 @@ export class CvuController {
     response.status(200).json(successResponse('Alias assigned', data));
   }
 
+  async close(request: Request<{ cvu: string }>, response: Response): Promise<void> {
+    const { cvu } = cvuParamSchema.parse(request.params);
+    const data = await this.service.close(response.locals.bank, cvu);
+    response.status(200).json(successResponse('CVU closed', data));
+  }
+
   async create(request: Request, response: Response): Promise<void> {
     const input = createCvuSchema.parse(request.body);
     const { id, cvu, ownerName, cuit, personType, pspCode, createdAt } = await this.service.create(response.locals.bank, input);

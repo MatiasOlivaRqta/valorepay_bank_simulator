@@ -41,6 +41,7 @@ describe('GET /api/v1/banks/:bank/accounts', () => {
       cuit: '27123456780',
       personType: 'J',
       bank: 'B',
+      closedAt: null,
     });
   });
 
@@ -55,6 +56,7 @@ describe('GET /api/v1/banks/:bank/accounts', () => {
       cuit: '20123456786',
       personType: 'F',
       bank: 'A',
+      closedAt: null,
     });
   });
 
@@ -77,5 +79,26 @@ describe('GET /api/v1/banks/:bank/accounts', () => {
     expect(response.status).toBe(422);
     expect(response.body.code).toBe('VALIDATION_ERROR');
     expect(response.body.errors).toHaveProperty(field);
+  });
+});
+
+describe('GET /api/v1/banks/:bank/accounts for a closed CVU', () => {
+  beforeEach(async () => {
+    await prisma.cvu.deleteMany();
+    await prisma.cvu.create({
+      data: {
+        bank: 'A', cvu: bankACvu, ownerName: 'Ana Gomez',
+        cuit: '20123456786', personType: 'F', pspCode: '1234',
+      },
+    });
+  });
+
+  it('returns a closed CVU with closedAt', async () => {
+    await request(app).post(`/api/v1/banks/a/cvus/${bankACvu}/close`).set('X-Api-Key', bankAKey);
+
+    const response = await lookup(`cvu/${bankACvu}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.closedAt).toEqual(expect.any(String));
   });
 });

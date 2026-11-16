@@ -4,7 +4,7 @@ import { ErrorCode } from '../../constants/errorCode.js';
 import { successResponse } from '../../http/successResponse.js';
 import { HttpError } from '../../middlewares/httpError.js';
 import {
-  DestinationCuitMismatchError, DestinationNotFoundError,
+  DestinationClosedError, DestinationCuitMismatchError, DestinationNotFoundError, OriginClosedError,
   IdempotencyKeyReusedError, InsufficientFundsError, TransferNotFoundError,
 } from './transfer.types.js';
 import type {
@@ -64,6 +64,8 @@ export class TransferService {
     if (error instanceof InsufficientFundsError) throw new HttpError(ErrorCode.InsufficientFunds);
     if (error instanceof TransferNotFoundError) throw new HttpError(ErrorCode.NotFound);
     if (error instanceof DestinationNotFoundError) throw new HttpError(ErrorCode.DestinationNotFound);
+    if (error instanceof DestinationClosedError) throw new HttpError(ErrorCode.DestinationClosed);
+    if (error instanceof OriginClosedError) throw new HttpError(ErrorCode.OriginClosed);
     if (error instanceof DestinationCuitMismatchError) throw new HttpError(ErrorCode.DestinationCuitMismatch);
     throw error;
   }
