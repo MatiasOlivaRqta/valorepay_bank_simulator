@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { cuitSchema } from '../../schemas/cuit.schema.js';
 import { PersonType } from './cvu.types.js';
 
+export const listCvusQuerySchema = z.object({ cuit: cuitSchema });
+
 export const createCvuSchema = z.object({
   ownerName: z.string().trim().min(1).max(100),
   cuit: cuitSchema,

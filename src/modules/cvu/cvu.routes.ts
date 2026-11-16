@@ -10,6 +10,7 @@ export function createAccountRouter(controller: CvuController): Router {
 
 export function createCvuRouter(controller: CvuController): Router {
   const router = Router({ mergeParams: true });
+  router.get('/', (request, response) => controller.listByCuit(request, response));
   router.post('/', (request, response) => controller.create(request, response));
   router.put('/:cvu/alias', (request, response) => controller.assignAlias(request, response));
   return router;

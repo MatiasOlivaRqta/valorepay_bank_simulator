@@ -1,10 +1,16 @@
 import type { Request, Response } from 'express';
 import { successResponse } from '../../http/successResponse.js';
-import { aliasParamSchema, assignAliasSchema, createCvuSchema, cvuParamSchema } from './cvu.schema.js';
+import { aliasParamSchema, assignAliasSchema, createCvuSchema, cvuParamSchema, listCvusQuerySchema } from './cvu.schema.js';
 import type { CvuService } from './cvu.service.js';
 
 export class CvuController {
   constructor(private readonly service: CvuService) {}
+
+  async listByCuit(request: Request, response: Response): Promise<void> {
+    const { cuit } = listCvusQuerySchema.parse(request.query);
+    const data = await this.service.listByCuit(response.locals.bank, cuit);
+    response.status(200).json(successResponse('CVUs found', data));
+  }
 
   async lookupByCvu(request: Request<{ cvu: string }>, response: Response): Promise<void> {
     const { cvu } = cvuParamSchema.parse(request.params);

@@ -34,7 +34,19 @@ export interface AccountOwner {
   bank: Bank;
 }
 
+export interface BankCvu {
+  id: string;
+  cvu: string;
+  alias: string | null;
+  ownerName: string;
+  cuit: string;
+  personType: PersonType;
+  pspCode: string;
+  createdAt: Date;
+}
+
 export interface CvuRepositoryInterface {
+  findByCuit(bank: Bank, cuit: string): Promise<BankCvu[]>;
   findByCvu(cvu: string): Promise<AccountOwner | null>;
   findByAlias(alias: string): Promise<AccountOwner | null>;
   create(input: StoredCvuInput): Promise<Cvu>;
