@@ -26,6 +26,7 @@ export interface Cvu extends StoredCvuInput {
 }
 
 export interface AccountOwner {
+  closedAt: Date | null;
   cvu: string;
   alias: string | null;
   ownerName: string;
@@ -35,6 +36,7 @@ export interface AccountOwner {
 }
 
 export interface BankCvu {
+  closedAt: Date | null;
   id: string;
   cvu: string;
   alias: string | null;
@@ -46,6 +48,7 @@ export interface BankCvu {
 }
 
 export interface CvuRepositoryInterface {
+  close(bank: Bank, cvu: string): Promise<BankCvu | null>;
   findByCuit(bank: Bank, cuit: string): Promise<BankCvu[]>;
   findByCvu(cvu: string): Promise<AccountOwner | null>;
   findByAlias(alias: string): Promise<AccountOwner | null>;
@@ -56,3 +59,5 @@ export interface CvuRepositoryInterface {
 export class CvuCollisionError extends Error {}
 
 export class AliasAlreadyTakenError extends Error {}
+
+export class CvuAlreadyClosedError extends Error {}

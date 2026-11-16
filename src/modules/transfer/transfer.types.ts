@@ -79,4 +79,8 @@ export class TransferNotFoundError extends Error {}
 
 export class DestinationNotFoundError extends Error {}
 
+export class DestinationClosedError extends Error {}
+
+export class OriginClosedError extends Error {}
+
 export class DestinationCuitMismatchError extends Error {}

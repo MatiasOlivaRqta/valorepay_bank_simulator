@@ -89,6 +89,7 @@ model Cvu {
   cuit       String     @db.VarChar(11)
   personType PersonType @map("person_type")
   createdAt  DateTime   @default(now()) @map("created_at")
+  closedAt   DateTime?  @map("closed_at")
 
   @@index([bank, cuit])
   @@map("cvus")

@@ -3,7 +3,7 @@ import type { Prisma, Transfer } from '@prisma/client';
 import { prisma } from '../../config/database.js';
 import type { TransferReceivedEvent } from '../webhook/webhook.types.js';
 import {
-  DestinationCuitMismatchError, DestinationNotFoundError,
+  DestinationClosedError, DestinationCuitMismatchError, DestinationNotFoundError, OriginClosedError,
   IdempotencyKeyReusedError, InsufficientFundsError, TransferNotFoundError,
 } from './transfer.types.js';
 import type {
@@ -33,14 +33,16 @@ export class TransferRepository implements TransferRepositoryInterface {
       if (stored) return stored;
 
       const origin = await transaction.cvu.findFirst({
-        where: { bank: input.bank, cvu: input.body.originCvu }, select: { bank: true },
+        where: { bank: input.bank, cvu: input.body.originCvu }, select: { bank: true, closedAt: true },
       });
       if (!origin) throw new TransferNotFoundError();
+      if (origin.closedAt !== null) throw new OriginClosedError();
 
       const destination = await transaction.cvu.findUnique({
-        where: { cvu: input.body.destinationCvu }, select: { bank: true, cuit: true },
+        where: { cvu: input.body.destinationCvu }, select: { bank: true, cuit: true, closedAt: true },
       });
       if (!destination) throw new DestinationNotFoundError();
+      if (destination.closedAt !== null) throw new DestinationClosedError();
       if (destination.cuit !== input.body.destinationCuit) throw new DestinationCuitMismatchError();
 
       const accounts = await this.lockAccounts(transaction, input.bank, destination.bank);
@@ -77,9 +79,10 @@ export class TransferRepository implements TransferRepositoryInterface {
       if (stored) return stored;
 
       const destination = await transaction.cvu.findFirst({
-        where: { bank: input.bank, cvu: input.body.destinationCvu }, select: { cuit: true },
+        where: { bank: input.bank, cvu: input.body.destinationCvu }, select: { cuit: true, closedAt: true },
       });
       if (!destination) throw new DestinationNotFoundError();
+      if (destination.closedAt !== null) throw new DestinationClosedError();
 
       const accounts = await this.lockAccounts(transaction, input.bank, input.bank);
       const replay = await this.findStored(transaction, input);

@@ -1,0 +1,1 @@
+ALTER TABLE "cvus" ADD COLUMN "closed_at" TIMESTAMP(3);

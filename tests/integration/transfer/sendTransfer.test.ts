@@ -97,6 +97,28 @@ describe('POST /api/v1/banks/:bank/transfers', () => {
     expect(await prisma.transfer.count()).toBe(1);
   });
 
+  it('rejects a transfer to a closed CVU with DESTINATION_CLOSED and moves no money', async () => {
+    await prisma.cvu.update({ where: { cvu: destinationCvu }, data: { closedAt: new Date() } });
+
+    const response = await sendTransfer(transferBody, 'key-closed-destination');
+
+    expect(response.status).toBe(422);
+    expect(response.body.code).toBe('DESTINATION_CLOSED');
+    expect(await balanceOf('A')).toBe(initialBalance);
+    expect(await prisma.transfer.count()).toBe(0);
+  });
+
+  it('rejects a transfer from a closed CVU with ORIGIN_CLOSED', async () => {
+    await prisma.cvu.update({ where: { cvu: originCvu }, data: { closedAt: new Date() } });
+
+    const response = await sendTransfer(transferBody, 'key-closed-origin');
+
+    expect(response.status).toBe(422);
+    expect(response.body.code).toBe('ORIGIN_CLOSED');
+    expect(await balanceOf('A')).toBe(initialBalance);
+    expect(await prisma.transfer.count()).toBe(0);
+  });
+
   it('rejects a transfer above the collection balance with 422 and moves nothing', async () => {
     await setBalance('A', 100n);
 

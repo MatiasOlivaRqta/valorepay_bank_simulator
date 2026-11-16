@@ -165,4 +165,15 @@ describe('POST /api/v1/banks/:bank/demo/incoming-transfers', () => {
     expect(response.body.code).toBe('UNAUTHENTICATED');
     expect(await bankBBalance()).toBe(initialBalance);
   });
+
+  it('rejects an incoming transfer to a closed CVU with DESTINATION_CLOSED', async () => {
+    await prisma.cvu.update({ where: { cvu: bankBCvu }, data: { closedAt: new Date() } });
+
+    const response = await simulate(validBody);
+
+    expect(response.status).toBe(422);
+    expect(response.body.code).toBe('DESTINATION_CLOSED');
+    expect(await bankBBalance()).toBe(initialBalance);
+    expect(webhookServer.received).toHaveLength(0);
+  });
 });

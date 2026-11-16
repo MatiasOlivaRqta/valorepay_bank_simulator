@@ -1,15 +1,28 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../config/database.js';
-import { AliasAlreadyTakenError, Bank, CvuCollisionError, PersonType } from './cvu.types.js';
+import { AliasAlreadyTakenError, Bank, CvuAlreadyClosedError, CvuCollisionError, PersonType } from './cvu.types.js';
 import type { AccountOwner, BankCvu, Cvu, CvuRepositoryInterface, StoredCvuInput } from './cvu.types.js';
 
 const accountOwnerSelect = {
+  closedAt: true,
   cvu: true,
   alias: true,
   ownerName: true,
   cuit: true,
   personType: true,
   bank: true,
+} satisfies Prisma.CvuSelect;
+
+const bankCvuSelect = {
+  id: true,
+  cvu: true,
+  alias: true,
+  ownerName: true,
+  cuit: true,
+  personType: true,
+  pspCode: true,
+  createdAt: true,
+  closedAt: true,
 } satisfies Prisma.CvuSelect;
 
 function toAccountOwner(record: Prisma.CvuGetPayload<{ select: typeof accountOwnerSelect }> | null): AccountOwner | null {
@@ -24,16 +37,7 @@ export class CvuRepository implements CvuRepositoryInterface {
   async findByCuit(bank: Bank, cuit: string): Promise<BankCvu[]> {
     const records = await prisma.cvu.findMany({
       where: { bank, cuit },
-      select: {
-        id: true,
-        cvu: true,
-        alias: true,
-        ownerName: true,
-        cuit: true,
-        personType: true,
-        pspCode: true,
-        createdAt: true,
-      },
+      select: bankCvuSelect,
       orderBy: { createdAt: 'asc' },
     });
     return records.map((record) => ({ ...record, personType: PersonType[record.personType] }));
@@ -75,5 +79,17 @@ export class CvuRepository implements CvuRepositoryInterface {
       }
       throw error;
     }
+  }
+
+  async close(bank: Bank, cvu: string): Promise<BankCvu | null> {
+    const [record] = await prisma.cvu.updateManyAndReturn({
+      where: { bank, cvu, closedAt: null },
+      data: { closedAt: new Date(), alias: null },
+      select: bankCvuSelect,
+    });
+    if (record) return { ...record, personType: PersonType[record.personType] };
+    const existing = await prisma.cvu.findFirst({ where: { bank, cvu }, select: { id: true } });
+    if (existing) throw new CvuAlreadyClosedError();
+    return null;
   }
 }

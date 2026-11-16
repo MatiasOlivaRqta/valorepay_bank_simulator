@@ -43,11 +43,11 @@ describe('GET /api/v1/banks/:bank/cvus', () => {
     expect(response.body.data).toEqual([
       {
         id: expect.any(String), cvu: '0001234200000000000017', alias: 'ana.pago', ownerName: 'Ana Gomez',
-        cuit, personType: 'F', pspCode: '1234', createdAt: '2026-11-01T10:00:00.000Z',
+        cuit, personType: 'F', pspCode: '1234', createdAt: '2026-11-01T10:00:00.000Z', closedAt: null,
       },
       {
         id: expect.any(String), cvu: '0001234200000000000024', alias: null, ownerName: 'Ana Gomez',
-        cuit, personType: 'F', pspCode: '1234', createdAt: '2026-11-02T10:00:00.000Z',
+        cuit, personType: 'F', pspCode: '1234', createdAt: '2026-11-02T10:00:00.000Z', closedAt: null,
       },
     ]);
   });
