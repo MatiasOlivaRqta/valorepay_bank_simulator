@@ -1,7 +1,7 @@
 import type { z } from 'zod';
 import type { receiveTransferSchema } from './transfer.schema.js';
 
-export type Bank = 'A' | 'B';
+export type Bank = 'A' | 'B' | 'C';
 
 export enum TransferConcept {
   ALQ = 'ALQ',

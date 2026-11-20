@@ -5,7 +5,7 @@ import { WEBHOOK_TIMEOUT_MS } from '../../constants/webhook.js';
 import type { Bank } from '../transfer/transfer.types.js';
 import type { WebhookEventData, WebhookRepositoryInterface } from './webhook.types.js';
 
-const webhookSecrets: Record<Bank, string> = {
+const webhookSecrets: Partial<Record<Bank, string>> = {
   A: env.BANK_A_WEBHOOK_SECRET,
   B: env.BANK_B_WEBHOOK_SECRET,
 };
@@ -29,6 +29,8 @@ export class WebhookService {
 
   private async deliver(event: WebhookEventData, now: Date): Promise<void> {
     const { id: eventId, bank } = event;
+    const secret = webhookSecrets[bank];
+    if (!secret) return;
     const attempts = event.attempts + 1;
     const timestamp = Math.floor(Date.now() / 1000);
     const body = JSON.stringify(event.payload);
@@ -40,7 +42,7 @@ export class WebhookService {
           'Content-Type': 'application/json',
           'X-Webhook-Id': eventId,
           'X-Webhook-Timestamp': String(timestamp),
-          'X-Webhook-Signature': signWebhook(webhookSecrets[bank], timestamp, body),
+          'X-Webhook-Signature': signWebhook(secret, timestamp, body),
         },
         body,
         signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS),

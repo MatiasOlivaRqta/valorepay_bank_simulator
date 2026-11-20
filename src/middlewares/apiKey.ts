@@ -5,7 +5,7 @@ import { ErrorCode } from '../constants/errorCode.js';
 import { Bank } from '../modules/cvu/cvu.types.js';
 import { HttpError } from './httpError.js';
 
-const apiKeys: Record<Bank, string> = {
+const apiKeys: Partial<Record<Bank, string>> = {
   [Bank.A]: env.BANK_A_API_KEY,
   [Bank.B]: env.BANK_B_API_KEY,
 };
