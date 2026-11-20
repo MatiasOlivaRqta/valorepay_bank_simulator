@@ -1,6 +1,7 @@
 export enum Bank {
   A = 'A',
   B = 'B',
+  C = 'C',
 }
 
 export enum PersonType {

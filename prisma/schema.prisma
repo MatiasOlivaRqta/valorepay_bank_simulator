@@ -9,6 +9,7 @@ datasource db {
 enum Bank {
   A
   B
+  C
 }
 
 enum PersonType {

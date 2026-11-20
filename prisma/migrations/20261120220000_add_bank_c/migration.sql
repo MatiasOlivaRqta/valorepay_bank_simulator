@@ -1,0 +1,1 @@
+ALTER TYPE "Bank" ADD VALUE 'C';

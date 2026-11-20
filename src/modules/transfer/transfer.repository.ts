@@ -67,7 +67,9 @@ export class TransferRepository implements TransferRepositoryInterface {
         await transaction.collectionAccount.update({
           where: { bank: destination.bank }, data: { balance: { increment: amount } },
         });
-        await this.createReceivedEvent(transaction, destination.bank, result.data);
+        if (destination.bank !== 'C') {
+          await this.createReceivedEvent(transaction, destination.bank, result.data);
+        }
       }
       return result;
     });
@@ -121,9 +123,11 @@ export class TransferRepository implements TransferRepositoryInterface {
         await transaction.collectionAccount.update({
           where: { bank: destination.bank }, data: { balance: { increment: transfer.amount } },
         });
-        await this.createReceivedEvent(transaction, destination.bank, this.toTransferData({
-          ...transfer, status: 'COMPLETED',
-        }));
+        if (destination.bank !== 'C') {
+          await this.createReceivedEvent(transaction, destination.bank, this.toTransferData({
+            ...transfer, status: 'COMPLETED',
+          }));
+        }
       });
     }
   }
